@@ -128,3 +128,22 @@ test("edit storage failure keeps the error status visible and does not persist",
   );
   expect(stored[0].text).toBe("Write report");
 });
+
+test("opening Edit on another row restores the previous editing row", async ({ page }) => {
+  await page.goto("./");
+  const input = page.locator("#task-input");
+  await input.fill("First task");
+  await input.press("Enter");
+  await input.fill("Second task");
+  await input.press("Enter");
+
+  await page.getByRole("button", { name: 'Edit "First task"' }).click();
+  await expect(page.locator(".task__editor-input")).toHaveValue("First task");
+  await page.getByRole("button", { name: 'Edit "Second task"' }).click();
+
+  await expect(page.getByRole("checkbox", { name: "First task" })).toBeVisible();
+  await expect(page.getByRole("button", { name: 'Edit "First task"' })).toBeVisible();
+  await expect(page.locator(".task--editing")).toHaveCount(1);
+  await expect(page.locator(".task__editor-input")).toHaveValue("Second task");
+  await expect(page.locator(".task__editor-input")).toBeFocused();
+});

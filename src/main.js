@@ -241,9 +241,14 @@ function openEdit(id) {
   if (!task) return;
 
   if (statusEl.textContent === EMPTY_EDIT_MESSAGE) clearStatus();
+  if (editingId !== null && editingId !== id) {
+    const previousTask = tasks.find((item) => item.id === editingId);
+    editingId = null;
+    if (previousTask) replaceTaskRow(previousTask);
+  }
   editingId = id;
-  renderTasks();
-  const editInput = list.querySelector(".task--editing .task__editor-input");
+  replaceTaskRow(task);
+  const editInput = findRow(id)?.querySelector(".task__editor-input");
   editInput?.focus();
   editInput?.select();
 }
@@ -254,7 +259,7 @@ function cancelEdit(id) {
 
   editingId = null;
   if (statusEl.textContent === EMPTY_EDIT_MESSAGE) clearStatus();
-  renderTasks();
+  replaceTaskRow(task);
   findRow(id)?.querySelector(".task__edit")?.focus();
 }
 
@@ -277,6 +282,10 @@ function handleEditInput(event) {
 
 function findRow(id) {
   return Array.from(list.querySelectorAll(".task")).find((row) => row.dataset.id === id);
+}
+
+function replaceTaskRow(task) {
+  findRow(task.id)?.replaceWith(buildTaskElement(task));
 }
 
 /* ---------- Rendering ---------- */
