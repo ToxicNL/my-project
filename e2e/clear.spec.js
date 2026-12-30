@@ -63,7 +63,7 @@ test("clearing completed tasks confirms, removes only completed tasks, and repor
   const dialogPromise = page.waitForEvent("dialog");
   const clickPromise = page.locator("#clear-completed-btn").click();
   const dialog = await dialogPromise;
-  expect(dialog.message()).toBe("Clear 2 completed tasks? This can't be undone.");
+  expect(dialog.message()).toBe("Clear 2 completed tasks?");
   await dialog.accept();
   await clickPromise;
 
@@ -73,8 +73,9 @@ test("clearing completed tasks confirms, removes only completed tasks, and repor
   await expect(page.locator("#remaining-count")).toHaveText("1 task left");
   await expect(page.locator("#clear-completed-btn")).toBeDisabled();
   await expect(page.locator("#clear-completed-btn")).toHaveText("Clear completed");
-  await expect(page.locator("#status")).toHaveText("Cleared 2 completed tasks.");
+  await expect(page.locator("#status")).toHaveText("Cleared 2 completed tasks. Undo available.");
   await expect(page.locator("#status")).toHaveAttribute("data-tone", "success");
+  await expect(page.getByRole("button", { name: "Undo clear completed" })).toBeVisible();
   await expect(input).toBeFocused();
 
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("project-checklist:v1")));
@@ -91,7 +92,7 @@ test("cancelling clear keeps completed tasks", async ({ page }) => {
   const dialogPromise = page.waitForEvent("dialog");
   const clickPromise = page.locator("#clear-completed-btn").click();
   const dialog = await dialogPromise;
-  expect(dialog.message()).toBe("Clear 1 completed task? This can't be undone.");
+  expect(dialog.message()).toBe("Clear 1 completed task?");
   await dialog.dismiss();
   await clickPromise;
 

@@ -7,12 +7,14 @@ Project Checklist is a small single-page web app for keeping a checklist of proj
 - **Add tasks** by typing in the input and pressing Enter or clicking **Add task**. Task text is trimmed and capped at 200 characters. Blank submissions and tasks beyond the 1,000-task limit are rejected with an announced inline error.
 - **Edit tasks in place** with the per-row **Edit** button. The inline editor supports Save and Cancel, Enter to save, and Escape to cancel; blank edits are rejected with an inline error and stay in edit mode. Edits persist across reloads, and storage failures are shown without being overwritten.
 - **Check off or delete tasks** with the checkbox and Delete button. Delete moves focus to the next/previous task or back to the input.
-- **Filter tasks** with All / Active / Done controls. Filtering only changes the visible rows; the full list stays in memory and in storage, and each filter has its own empty-state message. The add form stays visible in every view.
-- **See a remaining count** (`N task(s) left`) based on all incomplete tasks, regardless of the active filter. It updates after add, toggle, delete, edit, import, clear, and tab sync.
+- **Search tasks** as you type with the labelled search field. Matching is case-insensitive after trimming whitespace and combines with All / Active / Done. Press `/` to focus search from elsewhere on the page, Escape to clear a non-empty query, or use the Clear button. Search only changes the visible rows; the full list stays in memory and storage.
+- **Filter tasks** with All / Active / Done controls. Filtering and searching only change the visible rows; the full list stays in memory and in storage. Empty views have distinct messages, including `No tasks match your search.` when a query matches nothing. The add form stays visible in every view.
+- **See a remaining count and progress** (`N task(s) left`, plus a progress bar with `X of Y done`). Both use full-list counts regardless of the active filter/search; progress is hidden when there are no tasks.
+- **Undo destructive actions** with the Undo button shown beside the status message for 8 seconds after a successful delete, clear completed, or import replace. One level is kept in memory only; other actions, storage sync, reload, or closing the tab discard it.
 - **Clear completed tasks** with the count-aware Clear completed button. Removal asks for confirmation, preserves active tasks, announces how many were cleared, and focuses the task input.
 - **Auto-save** the list in the current browser. Other open tabs stay in sync through the browser's `storage` event.
 - **Export** the list to a JSON file named `project-checklist-YYYY-MM-DD.json`.
-- **Import** a previously exported JSON file. A valid import replaces the current list after a confirmation prompt. Files that are invalid JSON, use an unsupported version, contain too many tasks (more than 1,000), or are oversized (over 1 MiB) are rejected with an inline error and leave the current list unchanged.
+- **Import** a previously exported JSON file. A valid import replaces the current list after a confirmation prompt and offers Undo. Files that are invalid JSON, use an unsupported version, contain too many tasks (more than 1,000), or are oversized (over 1 MiB) are rejected with an inline error and leave the current list unchanged.
 - **Protect unreadable data**: if saved data in `localStorage` cannot be parsed, the app backs up the raw value to `project-checklist:v1:backup` and shows an error instead of silently discarding it. A backup is written only when none exists; an existing backup is preserved (first backup wins).
 
 ## Install and run
@@ -30,12 +32,13 @@ Open the local URL Vite prints, usually <http://localhost:5173>.
 
 1. Type a task in the field at the top and press Enter (or click **Add task**).
 2. Click **Edit** on a task to change its text inline. Press Enter or click **Save** to apply; press Escape or click **Cancel** to discard. Blank edits are rejected.
-3. Tick a task's checkbox to mark it done; click **Delete** to remove it.
-4. Use **All**, **Active**, and **Done** to filter the visible list. The remaining count always reflects all incomplete tasks.
+3. Tick a task's checkbox to mark it done; click **Delete** to remove it. When a task leaves the current filter or matches no search, its row disappears and focus moves to the next/previous visible control or the task input.
+4. Use the **Search tasks** field to narrow visible tasks by text, and **All**, **Active**, and **Done** to filter them. Press `/` to jump to search, Escape to clear a non-empty query, or click **Clear**. The remaining count and progress bar always reflect the full list.
 5. Click **Clear completed** to remove done tasks after confirmation. The button is disabled when there are no completed tasks.
-6. Reload or reopen the page in the same browser to find your tasks still there.
-7. Click **Export** to download the current list as JSON.
-8. Click **Import**, choose an exported JSON file, and confirm to replace the current list. Import also accepts a plain array of `{ text, done }` objects. Imported task text is trimmed and capped at 200 characters, and `done` counts only when it is the boolean `true`.
+6. After a successful delete, clear completed, or import replace, click **Undo** within 8 seconds to restore the previous list. Undo is one level deep and not saved across reloads.
+7. Reload or reopen the page in the same browser to find your tasks still there.
+8. Click **Export** to download the current list as JSON.
+9. Click **Import**, choose an exported JSON file, and confirm to replace the current list. Import also accepts a plain array of `{ text, done }` objects. Imported task text is trimmed and capped at 200 characters, and `done` counts only when it is the boolean `true`.
 
 ### Stored data
 
@@ -63,7 +66,7 @@ Browser flows are covered by Playwright tests in `e2e/` using Chromium. Install 
 npx playwright install chromium
 ```
 
-Then run the suite; it builds a fresh `dist/` and serves it on port 4174. The current suite has 75 unit tests and 39 Chromium E2E tests across 11 specs (run at the default root and with the subpath setting below):
+Then run the suite; it builds a fresh `dist/` and serves it on port 4174. The current suite has 85 unit tests and 49 Chromium E2E tests across 12 specs (run at the default root and with the subpath setting below):
 
 ```bash
 npm run test:e2e
@@ -97,7 +100,7 @@ npm run preview
 
 ## Deploy to GitHub Pages
 
-The site is live at <https://toxicnl.github.io/my-project/> using the default GitHub Pages project URL (no custom domain is configured) under the `/my-project/` base path. Repository **Settings → Pages → Source** is **GitHub Actions**. Live HTTP checks and 48/48 browser checks passed on 2026-12-30 (workflow runs `52694497112` and `52694917320`); manual screen-reader and real-device checks are still pending and tracked in `todo.md`.
+The site is live at <https://toxicnl.github.io/my-project/> using the default GitHub Pages project URL (no custom domain is configured) under the `/my-project/` base path. Repository **Settings → Pages → Source** is **GitHub Actions**. Live HTTP checks and 48/48 browser checks passed on 2026-12-30 (workflow runs `52694497112` and `52694917320`); the live deployment reflects the earlier verified build until the next push to `main`, while the latest local search/progress/undo changes are verified by the test suite. Manual screen-reader and real-device checks are still pending and tracked in `todo.md`.
 
 It is configured for private indexing (`<meta name="robots" content="noindex" />` and `robots.txt` with `Disallow: /`), with no canonical link or sitemap. `noindex` and `Disallow` discourage search engines but do not restrict access; a Pages site is still reachable by URL.
 
@@ -125,15 +128,15 @@ There is also no lint or typecheck command configured.
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Page shell, element IDs, filter controls, and static meta tags |
-| `src/main.js` | DOM wiring, rendering, editing, filters, counts, events, status messages, tab sync |
-| `src/tasks.js` | Pure task rules: create, validate, add-error classification, update/filter/count/remove helpers, import/export payloads |
+| `index.html` | Page shell, element IDs, search/filter/progress/undo controls, and static meta tags |
+| `src/main.js` | DOM wiring, rendering, editing, search, filters, counts, progress, undo, events, status messages, tab sync |
+| `src/tasks.js` | Pure task rules: create, validate, add-error classification, update/filter/search/stats/set-done/count/remove helpers, import/export payloads |
 | `src/storage.js` | Load, save, and backup tasks with injected storage |
-| `src/style.css` | Single stylesheet with contrast tokens, editor/filter/count styles, and reduced-motion support |
+| `src/style.css` | Single stylesheet with contrast tokens, search/progress/editor/filter/count/undo styles, and reduced-motion support |
 | `tests/tasks.test.js` | Unit tests for task rules, helpers, and import validation |
 | `tests/storage.test.js` | Unit tests for storage load/save/backup |
 | `tests/preview-hardening.test.js` | Unit tests for base paths, CSP/preview helpers, and private indexing files |
-| `e2e/` | 11 Playwright specs for keyboard, editing, counts, clearing, filters, persistence, import/export, preview hardening, styles, responsive UX, and deployment files |
+| `e2e/` | 12 Playwright specs for keyboard, editing, counts, clearing, filters, search/progress/undo, persistence, import/export, preview hardening, styles, responsive UX, and deployment files |
 | `playwright.config.js` | Chromium E2E config; builds and previews on port 4174 with optional `BASE_PATH` |
 | `public/robots.txt` | Copied to the build root; private indexing (`Disallow: /`) |
 | `public/404.html` | Static not-found page copied to the build root; base-aware home link |
@@ -141,4 +144,4 @@ There is also no lint or typecheck command configured.
 | `vite.config.js` | Sets `base` from `BASE_PATH`, registers preview hardening, scopes Vitest |
 | `.github/workflows/deploy.yml` | GitHub Pages build and deployment workflow |
 | `package.json` | Scripts and dev dependencies (Playwright, Vite, Vitest) |
-| `changelog.md` | Optimization baseline and OPT-02..05 results |
+| `changelog.md` | Optimization baseline and OPT-02..06 results |

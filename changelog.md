@@ -1,25 +1,26 @@
 # Changelog
 
 Project Checklist is complete and live at <https://toxicnl.github.io/my-project/>.
-This file records the optimization baseline and the OPT-02 through OPT-05 work
+This file records the optimization baseline and the OPT-02 through OPT-06 work
 in chronological order. Feature, testing, and deployment status live in
 `plan.md` and `README.md`.
 
 ## Current result
 
-- All planned in-app features and optimization work are complete; no additional
-  in-app work is scheduled.
-- Opening the inline editor on a 1,000-task list is about 95% faster: 43.9 → 2.3
-  ms on the root build and 44.2 → 2.4 ms on the `/project-checklist/` subpath
-  build, because only the affected row is replaced instead of re-rendering the
-  full list.
-- Final production assets (root): CSS 6,280 B raw / 1,934 B gzip; JS 11,559 /
-  4,014 B; HTML 3,797 / 1,344 B; total 22,105 / 7,611 B. Subpath total: 22,159 /
-  7,624 B.
-- Verification: 75/75 Vitest unit tests (3 files); 39/39 Playwright Chromium
-  tests (11 specs) at the default root and with `BASE_PATH=/project-checklist/`;
-  `npm run build` succeeds; the live site passed HTTP checks and 48/48 browser
-  checks on 2026-12-30.
+- All planned in-app features (including search, progress, and one-level undo)
+  and optimization work are complete; no additional in-app work is scheduled.
+- Opening the inline editor on a 1,000-task list is about 95% faster than the
+  baseline: 43.9 → 2.2 ms on the root build and 44.2 → 2.2 ms on the
+  `/project-checklist/` subpath build, because only the affected row is replaced
+  instead of re-rendering the full list.
+- Final production assets (root): CSS 7,285 B raw / 2,133 B gzip; JS 13,848 /
+  4,699 B; HTML 4,935 / 1,568 B; total 26,537 / 8,719 B. Subpath total: 26,591 /
+  8,733 B.
+- Verification: 85/85 Vitest unit tests (3 files); 49/49 Playwright Chromium
+  tests (12 specs) at the default root and with `BASE_PATH=/project-checklist/`;
+  `npm run build` succeeds. The live site remains the earlier verified build
+  (HTTP checks and 48/48 browser checks on 2026-12-30) until the next push to
+  `main`; new local changes are verified by the test suite.
 - Only manual screen-reader and real-device checks remain pending.
 
 ## Baseline — commit `35e74d9`
@@ -146,8 +147,62 @@ Results:
   console/page/request/CSP issues, zero unlabeled visible controls, and
   unchanged passing contrast ratios (text 15.7:1, muted 4.96:1, control border
   3.9:1, placeholder 4.83:1, accent 5.17:1, danger 6.47:1, success 5.02:1).
-- Final verification: `npm test` passes **75/75** unit tests (3 files);
+- Final verification at OPT-05: `npm test` passes **75/75** unit tests (3 files);
   `npm run test:e2e` passes **39/39** tests across 11 specs at the default root
   and with `BASE_PATH=/project-checklist/`; `npm run build` succeeds. No
-  regressions were found. Optimization is complete; only manual screen-reader
-  and real-device checks remain pending.
+  regressions were found.
+
+## OPT-06 — search, progress, undo, and 1,000-task audit
+
+Added task search (case-insensitive, trimmed, combined with filters and `/` /
+Escape / Clear controls), a full-list progress bar (`X of Y done`, hidden when
+empty), and one-level 8-second Undo for delete, clear completed, and import
+replace. Refactored task helpers into single-pass stats (`getTaskStats`),
+query-aware matching/filtering (`matchesTask`, `filterTasks`), and immutable
+`setTaskDone`; `renderTasks` filters once and `updateEmptyState` reads the
+rendered row count instead of filtering again. Merged the duplicate 440px CSS
+media blocks. Storage key, export schema, and `EXPORT_VERSION` are unchanged.
+
+Measured with a temporary Playwright/Chromium audit script against fresh
+`vite preview` builds on port 4179 (root `/` and subpath `/project-checklist/`;
+temp script removed afterwards). Interaction timings are synchronous in-page
+`performance.now()` medians of 5 runs (3 for edit open and undo restore); the
+first cold delete (about 34 ms) was excluded by the median. Page load timing
+from this simpler wait-for-rows harness was not directly comparable to the
+removed OPT-05 harness, so only interaction medians are compared below.
+
+| Metric | OPT-05 root / subpath | OPT-06 root / subpath |
+| --- | --- | --- |
+| Build raw / gzip total | 22,105 / 7,611 B; 22,159 / 7,624 B | 26,537 / 8,719 B; 26,591 / 8,733 B |
+| `index.html` raw / gzip | 3,797 / 1,344 B; 3,833 / 1,350 B | 4,935 / 1,568 B; 4,971 / 1,575 B |
+| JS raw / gzip | 11,559 / 4,014 B (both) | 13,848 / 4,699 B (both) |
+| CSS raw / gzip | 6,280 / 1,934 B (both) | 7,285 / 2,133 B (both) |
+| Toggle 1 task (median) | 0.3 ms; 0.5 ms | 0.4 ms; 0.4 ms |
+| Filter All render 1,000 rows (median) | 7.4 ms; 8.8 ms | 8.4 ms; 8.6 ms |
+| Filter Active render 999 rows (median) | 7.4 ms; 8.0 ms | 8.5 ms; 8.1 ms |
+| Open inline edit (median) | 2.3 ms; 2.4 ms | 2.2 ms; 2.2 ms |
+| Delete 1 task (median) | 2.0 ms; 2.3 ms | 2.5 ms; 2.1 ms |
+| Search input event, `Task 5` (~111 rows) | not measured | 1.4 ms; 1.4 ms |
+| Search input event, `Task` (1,000 rows) | not measured | 7.3 ms; 7.6 ms |
+| Undo delete, restore 1,000 rows (median) | not measured | 44.8 ms; 41.6 ms |
+
+Results:
+
+- Existing interactions stayed within about 1 ms of OPT-05: filter rendering
+  (~8 ms for 1,000 rows), toggles (~0.4 ms), deletes (~2 ms), and inline-edit
+  open (~2.2 ms) show no meaningful regression from search/progress/undo or the
+  render/stat refactor.
+- Search typing does not need debouncing: the narrow query rendered ~111 rows
+  in 1.4 ms and the worst-case all-match query rendered 1,000 rows in 7.3 / 7.6
+  ms, in line with filter rendering.
+- Undo restore is a one-off destructive-action recovery; restoring the full
+  1,000-task list (save, re-render, and focus the input) measured 41.6–44.8 ms.
+- Bundle size grew for the new UI and logic: total raw +4,432 B / gzip +1,108 B
+  root (+1,109 B gzip subpath) versus OPT-05. No dependencies were added.
+- Verification: `npm test` passes **85/85** unit tests (3 files, +10 for
+  `getTaskStats`, `setTaskDone`, `matchesTask`, and query-aware `filterTasks`);
+  `npm run test:e2e` passes **49/49** tests across 12 specs at the default root
+  and with `BASE_PATH=/project-checklist/`, including the new
+  `e2e/search-progress-undo.spec.js` (10 tests) and updated existing specs.
+  `npm run build` succeeds. Optimization and planned features are complete;
+  only manual screen-reader and real-device checks remain pending.

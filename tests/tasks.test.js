@@ -8,9 +8,12 @@ import {
   createTask,
   filterTasks,
   getAddTaskError,
+  getTaskStats,
+  matchesTask,
   parseImport,
   parseTasks,
   removeCompleted,
+  setTaskDone,
   updateTaskText,
 } from "../src/tasks.js";
 
@@ -90,6 +93,70 @@ describe("updateTaskText", () => {
     expect(updateTaskText(tasks, "missing", "Renamed")).toBeNull();
     expect(updateTaskText(tasks, "", "Renamed")).toBeNull();
     expect(updateTaskText(null, "first", "Renamed")).toBeNull();
+  });
+});
+
+describe("setTaskDone", () => {
+  const tasks = [
+    { id: "first", text: "First", done: false },
+    { id: "second", text: "Second", done: true },
+  ];
+
+  it("updates only the matching task's done state without mutating the input", () => {
+    const updated = setTaskDone(tasks, "first", true);
+
+    expect(updated).toEqual([
+      { id: "first", text: "First", done: true },
+      { id: "second", text: "Second", done: true },
+    ]);
+    expect(updated).not.toBe(tasks);
+    expect(updated[0]).not.toBe(tasks[0]);
+    expect(tasks[0].done).toBe(false);
+
+    const unchecked = setTaskDone(tasks, "second", false);
+    expect(unchecked[1]).toEqual({ id: "second", text: "Second", done: false });
+    expect(tasks[1].done).toBe(true);
+  });
+
+  it("returns null for unknown ids, invalid ids, non-boolean state, or invalid input", () => {
+    expect(setTaskDone(tasks, "missing", true)).toBeNull();
+    expect(setTaskDone(tasks, "", true)).toBeNull();
+    expect(setTaskDone(tasks, null, true)).toBeNull();
+    expect(setTaskDone(tasks, "first", "true")).toBeNull();
+    expect(setTaskDone(tasks, "first", 1)).toBeNull();
+    expect(setTaskDone(null, "first", true)).toBeNull();
+  });
+});
+
+describe("getTaskStats", () => {
+  it("returns zero counts for empty or non-array input", () => {
+    expect(getTaskStats([])).toEqual({ total: 0, completed: 0, remaining: 0 });
+    expect(getTaskStats(null)).toEqual({ total: 0, completed: 0, remaining: 0 });
+    expect(getTaskStats({ length: 2 })).toEqual({ total: 0, completed: 0, remaining: 0 });
+  });
+
+  it("counts total, completed, and remaining tasks without mutating input", () => {
+    const tasks = [
+      { id: "1", text: "One", done: false },
+      { id: "2", text: "Two", done: true },
+      { id: "3", text: "Three", done: false },
+      { id: "4", text: "Four", done: true },
+    ];
+    const snapshot = structuredClone(tasks);
+
+    expect(getTaskStats(tasks)).toEqual({ total: 4, completed: 2, remaining: 2 });
+    expect(getTaskStats(tasks).remaining).toBe(countRemaining(tasks));
+    expect(tasks).toEqual(snapshot);
+  });
+
+  it("handles many tasks", () => {
+    const tasks = makeTasks(25).map((task, index) => ({
+      ...task,
+      id: String(index),
+      done: index % 5 === 0,
+    }));
+
+    expect(getTaskStats(tasks)).toEqual({ total: 25, completed: 5, remaining: 20 });
   });
 });
 
@@ -304,6 +371,40 @@ describe("removeCompleted", () => {
   });
 });
 
+describe("matchesTask", () => {
+  const activeTask = { id: "1", text: "Write Release Notes", done: false };
+  const doneTask = { id: "2", text: "Review release notes", done: true };
+
+  it("matches status filters and query text case-insensitively after trimming", () => {
+    expect(matchesTask(activeTask, "all", "  release NOTES  ")).toBe(true);
+    expect(matchesTask(doneTask, "done", "RELEASE")).toBe(true);
+    expect(matchesTask(activeTask, "active", "notes")).toBe(true);
+    expect(matchesTask(activeTask, "done", "notes")).toBe(false);
+    expect(matchesTask(doneTask, "active", "notes")).toBe(false);
+    expect(matchesTask(activeTask, "all", "missing")).toBe(false);
+  });
+
+  it("treats empty, whitespace, or non-string queries as no search text", () => {
+    expect(matchesTask(activeTask, "all", "")).toBe(true);
+    expect(matchesTask(activeTask, "all", "   ")).toBe(true);
+    expect(matchesTask(activeTask, "all", null)).toBe(true);
+    expect(matchesTask(doneTask, "done", undefined)).toBe(true);
+  });
+
+  it("rejects unknown filters and malformed tasks", () => {
+    expect(matchesTask(activeTask, "someday")).toBe(false);
+    expect(matchesTask(null, "all")).toBe(false);
+    expect(matchesTask({ id: "1", text: 42, done: false }, "all")).toBe(false);
+  });
+
+  it("treats query punctuation literally", () => {
+    const task = { id: "1", text: "Ship v1.2 (final) [C++]", done: false };
+    expect(matchesTask(task, "all", "(FINAL)")).toBe(true);
+    expect(matchesTask(task, "all", "[c++]")).toBe(true);
+    expect(matchesTask(task, "all", "v1x2")).toBe(false);
+  });
+});
+
 describe("filterTasks", () => {
   const tasks = [
     { id: "1", text: "Active one", done: false },
@@ -327,6 +428,23 @@ describe("filterTasks", () => {
 
   it("returns an empty list for an unknown filter", () => {
     expect(filterTasks(tasks, "someday")).toEqual([]);
+  });
+
+  it("combines status filters with a trimmed case-insensitive search query", () => {
+    const mixed = [
+      { id: "1", text: "Write release notes", done: false },
+      { id: "2", text: "Buy milk", done: false },
+      { id: "3", text: "Read RELEASE plan", done: true },
+    ];
+    const snapshot = structuredClone(mixed);
+
+    expect(filterTasks(mixed, "all", "  release ").map((task) => task.id)).toEqual(["1", "3"]);
+    expect(filterTasks(mixed, "active", "release").map((task) => task.id)).toEqual(["1"]);
+    expect(filterTasks(mixed, "done", "release").map((task) => task.id)).toEqual(["3"]);
+    expect(filterTasks(mixed, "done", "milk")).toEqual([]);
+    expect(filterTasks(mixed, "all", "missing")).toEqual([]);
+    expect(filterTasks(mixed, "all")).toEqual(mixed);
+    expect(mixed).toEqual(snapshot);
   });
 });
 

@@ -88,7 +88,8 @@ body {
   margin-top: 1.4rem;
 }
 
-.task-form__input {
+.task-form__input,
+.task-search__input {
   flex: 1;
   min-width: 0;
   padding: 0.7rem 0.9rem;
@@ -104,16 +105,33 @@ body {
     background-color 0.15s ease;
 }
 
-.task-form__input::placeholder {
+.task-form__input::placeholder,
+.task-search__input::placeholder {
   color: var(--placeholder);
   opacity: 1;
 }
 
-.task-form__input:focus {
+.task-form__input:focus,
+.task-search__input:focus {
   outline: none;
   background: var(--surface);
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+/* Search */
+.task-search {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.task-search__clear {
+  flex: none;
+}
+
+.task-search__clear[hidden] {
+  display: none;
 }
 
 /* Buttons */
@@ -277,11 +295,28 @@ body {
   gap: 0.5rem;
 }
 
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .status {
+  flex: 1 1 12rem;
+  min-width: 0;
   margin: 0;
   min-height: 1.25rem;
   font-size: 0.85rem;
   color: var(--muted);
+}
+
+.status-row__undo {
+  flex: none;
+}
+
+.status-row__undo[hidden] {
+  display: none;
 }
 
 .status[data-tone="error"] {
@@ -307,6 +342,50 @@ body {
   color: var(--accent-strong);
   background: var(--accent-soft);
   border-color: var(--accent);
+}
+
+.task-progress {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 1rem;
+}
+
+.task-progress[hidden] {
+  display: none;
+}
+
+.task-progress__bar {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--accent-soft);
+  accent-color: var(--accent);
+}
+
+.task-progress__bar::-webkit-progress-bar {
+  background: var(--accent-soft);
+  border-radius: 999px;
+}
+
+.task-progress__bar::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.task-progress__bar::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.task-progress__label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .task-summary {
@@ -420,9 +499,7 @@ body {
   .task__cancel {
     flex: 1;
   }
-}
 
-@media (max-width: 440px) {
   .task {
     flex-wrap: wrap;
     align-items: flex-start;
@@ -442,7 +519,8 @@ body {
   .task__label,
   .task__edit,
   .task__delete,
-  .task__editor-input {
+  .task__editor-input,
+  .task-search__input {
     min-height: 48px;
   }
 

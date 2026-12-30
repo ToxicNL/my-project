@@ -52,15 +52,17 @@ test("color tokens meet contrast requirements", async ({ page }) => {
   expect(contrastRatio(vars["--danger"], vars["--surface"])).toBeGreaterThanOrEqual(4.5);
   expect(contrastRatio(vars["--success"], vars["--surface"])).toBeGreaterThanOrEqual(4.5);
 
-  const inputStyle = await page.locator("#task-input").evaluate((element) => {
-    const style = getComputedStyle(element);
-    return {
-      borderColor: style.borderTopColor,
-      placeholderColor: getComputedStyle(element, "::placeholder").color,
-    };
-  });
-  expect(inputStyle.borderColor).toBe("rgb(118, 130, 148)");
-  expect(inputStyle.placeholderColor).toBe("rgb(104, 112, 131)");
+  for (const selector of ["#task-input", "#task-search"]) {
+    const inputStyle = await page.locator(selector).evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        borderColor: style.borderTopColor,
+        placeholderColor: getComputedStyle(element, "::placeholder").color,
+      };
+    });
+    expect(inputStyle.borderColor).toBe("rgb(118, 130, 148)");
+    expect(inputStyle.placeholderColor).toBe("rgb(104, 112, 131)");
+  }
 });
 
 test("primary controls meet 44px target sizes on desktop", async ({ page }) => {
@@ -71,9 +73,14 @@ test("primary controls meet 44px target sizes on desktop", async ({ page }) => {
   await input.fill("Second task");
   await input.press("Enter");
 
+  const search = page.locator("#task-search");
+  await search.fill("task");
+  const clearSearch = page.getByRole("button", { name: "Clear search" });
   const targets = [
     input,
     page.getByRole("button", { name: "Add task", exact: true }),
+    search,
+    clearSearch,
     page.getByRole("button", { name: "All", exact: true }),
     page.getByRole("button", { name: "Active", exact: true }),
     page.getByRole("button", { name: "Done", exact: true }),
@@ -105,6 +112,15 @@ test("primary controls meet 44px target sizes on desktop", async ({ page }) => {
       expect(box.width).toBeGreaterThanOrEqual(44);
     }
   }
+  await page.locator(".task__cancel").click();
+
+  await page.getByRole("button", { name: 'Delete "Second task"' }).click();
+  const undo = page.getByRole("button", { name: "Undo delete" });
+  await expect(undo).toBeVisible();
+  const undoBox = await undo.boundingBox();
+  expect(undoBox).not.toBeNull();
+  expect(undoBox.height).toBeGreaterThanOrEqual(44);
+  expect(undoBox.width).toBeGreaterThanOrEqual(44);
 });
 
 test("touch targets meet 48px sizes on coarse pointers", async ({ browser }) => {
@@ -119,9 +135,14 @@ test("touch targets meet 48px sizes on coarse pointers", async ({ browser }) => 
 
   await page.locator("#task-input").fill("Touch task");
   await page.locator("#task-input").press("Enter");
+  const search = page.locator("#task-search");
+  await search.fill("touch");
+  const clearSearch = page.getByRole("button", { name: "Clear search" });
   const normalTargets = [
     page.locator("#task-input"),
     page.getByRole("button", { name: "Add task", exact: true }),
+    search,
+    clearSearch,
     page.getByRole("button", { name: "All", exact: true }),
     page.getByRole("button", { name: "Active", exact: true }),
     page.getByRole("button", { name: "Done", exact: true }),
@@ -151,6 +172,14 @@ test("touch targets meet 48px sizes on coarse pointers", async ({ browser }) => 
       expect(box.width).toBeGreaterThanOrEqual(48);
     }
   }
+  await page.locator(".task__cancel").click();
+
+  await page.locator(".task__delete").first().click();
+  const undo = page.getByRole("button", { name: "Undo delete" });
+  const undoBox = await undo.boundingBox();
+  expect(undoBox).not.toBeNull();
+  expect(undoBox.height).toBeGreaterThanOrEqual(48);
+  expect(undoBox.width).toBeGreaterThanOrEqual(48);
   await context.close();
 });
 
@@ -159,6 +188,7 @@ test("keyboard focus-visible outlines appear on filter and edit buttons", async 
   await page.locator("#task-input").fill("Focus task");
   await page.locator("#task-input").press("Enter");
 
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   const allFilter = page.getByRole("button", { name: "All", exact: true });
@@ -191,7 +221,7 @@ test("reduced motion removes transitions", async ({ page }) => {
   await page.locator("#task-input").fill("Motion task");
   await page.locator("#task-input").press("Enter");
   expect(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(true);
-  for (const selector of [".task-form__input", ".btn", ".task"]) {
+  for (const selector of [".task-form__input", ".task-search__input", ".btn", ".task"]) {
     const duration = await page
       .locator(selector)
       .first()

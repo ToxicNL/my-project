@@ -2,21 +2,23 @@
 
 ## Current state
 
-All 15 in-app backlog items are implemented and verified. The three original
+All 19 in-app backlog items are implemented and verified. The three original
 **Possible next steps** (edit in place, filters + remaining count, clear
-completed) are complete, and optimization is finished (see
-[changelog.md](changelog.md)). Accounts, cloud sync, and a backend remain out of
-scope.
+completed) are complete, along with search, progress, one-level undo, and the
+OPT-06 optimization/audit (see [changelog.md](changelog.md)). Accounts, cloud
+sync, and a backend remain out of scope.
 
 The site is live at <https://toxicnl.github.io/my-project/> using the default
 GitHub Pages project URL (no custom domain configured) with Pages source set to
-**GitHub Actions**. Verification on 2026-12-30 passed 75/75 unit tests, 39/39
-Playwright tests at root and `/project-checklist/`, HTTP checks, and 48/48 live
-browser checks.
+**GitHub Actions**. Verification on 2026-12-30 passed 85/85 unit tests and 49/49
+Playwright tests at root and `/project-checklist/`. The live deployment remains
+the earlier verified build (48/48 live browser checks and HTTP checks on
+2026-12-30) until the next push to `main`; the new local changes are verified by
+the test suite.
 
 **Only manual screen-reader and real-device checks remain pending.**
 
-## Completed in-app backlog (15/15)
+## Completed in-app backlog (19/19)
 
 The scores below are retained from the original prioritization; every item is
 done.
@@ -28,7 +30,7 @@ done.
 | EDIT-03 | 8/10 | Edit in place | Keyboard and error behavior: Enter saves, Escape cancels; blank text shows an error status and `aria-invalid` and stays in edit mode; restore focus to Edit; prevent accidental toggle/delete while editing. | `src/main.js` |
 | EDIT-04 | 7/10 | Edit in place | Persist edits through `saveTasks()`, update the row text in place, show `"Task updated."` only when saving succeeded, and keep storage-failure errors visible; verify reload. | `src/main.js` |
 | COUNT-01 | 7/10 | Remaining count | Show a visible remaining-task count (`N task(s) left`) based on all incomplete tasks regardless of active filter; update after add/toggle/delete/edit/import/clear/storage sync. | `index.html`, `src/main.js` |
-| CLEAR-01 | 7/10 | Clear completed | Confirm bulk removal with the count, then save/render and announce `"Cleared N completed task(s)."`; storage failure wins; move focus to `#task-input`; update count/filter/disabled state. | `src/main.js` |
+| CLEAR-01 | 7/10 | Clear completed | Confirm bulk removal with the count (`Clear N completed task(s)?`), then save/render, offer Undo, and announce `"Cleared N completed task(s). Undo available."`; storage failure wins; move focus to `#task-input`; update count/progress/filter/disabled state. | `src/main.js` |
 | COUNT-02 | 6/10 | Remaining count | Add pure `countRemaining(tasks)` (or `getTaskCounts`) with tests for 0, 1, many, and mixed done states. | `src/tasks.js`, `tests/tasks.test.js` |
 | FILTER-01 | 6/10 | Filters | Render only tasks matching the active filter while keeping the full `tasks` array in memory and storage; show distinct empty states for no active/no completed tasks; keep the add form visible. | `src/main.js` |
 | FILTER-02 | 6/10 | Filters | Integrate filter state with add/toggle/delete/edit/import/clear/storage sync; default to All on reload; move focus when toggling or clearing removes the focused row from the current view. | `src/main.js` |
@@ -38,9 +40,14 @@ done.
 | CLEAR-03 | 5/10 | Clear completed | Add a Clear completed button to footer actions; disable it when there are no completed tasks; avoid focus loss when it becomes disabled; use a count-aware label. | `index.html`, `src/main.js` |
 | UI-01 | 5/10 | All new UI | Style the inline editor, filters, count, and disabled clear button with existing contrast tokens, focus-visible, 44/48 px targets, and reduced-motion support. | `src/style.css` |
 | DOC-01 | 2/10 | Docs | Update `plan.md` status/scope, `README.md`, and `AGENTS.md` conventions once the features land. | `plan.md`, `README.md`, `AGENTS.md` |
+| SEARCH-01 | 8/10 | Search | Add pure `matchesTask(task, filter, query)` and query-aware `filterTasks`; labelled search input, Clear button, `/` focus shortcut, Escape clear, `No tasks match your search.` empty state, and add/toggle/edit integration. | `index.html`, `src/tasks.js`, `src/main.js`, `src/style.css`, `tests/tasks.test.js`, `e2e/search-progress-undo.spec.js` |
+| PROGRESS-01 | 6/10 | Progress | Add single-pass `getTaskStats` and a native `<progress>` bar with `X of Y done` label, hidden when empty and based on full-list counts independent of filter/search. | `index.html`, `src/tasks.js`, `src/main.js`, `src/style.css`, `tests/tasks.test.js`, `e2e/search-progress-undo.spec.js` |
+| UNDO-01 | 8/10 | Undo | Add one-level in-memory Undo for delete, clear completed, and import replace with an 8 s status/button timeout, contextual aria-labels, storage-failure handling, and clearing on other actions/sync; drop "can't be undone" confirm copy. | `index.html`, `src/main.js`, `src/style.css`, `e2e/search-progress-undo.spec.js` |
+| OPT-06 | 5/10 | Optimization | Use `setTaskDone`/`matchesTask` in toggle, filter once in `renderTasks`, derive empty state from rendered rows with one stats pass, and merge duplicate 440px media blocks; record 1,000-task audit in changelog. | `src/tasks.js`, `src/main.js`, `src/style.css`, `changelog.md` |
 
 The original implementation order (edit → count → clear → filter → styles/docs)
-was completed; see the commit history for the sequence.
+was completed, followed by search → progress → undo → OPT-06; see the commit
+history for the sequence.
 
 ## Completed externally (2026-12-30)
 
@@ -72,18 +79,28 @@ Checklist to exercise on each combination:
   submission announces the error and marks the input invalid.
 - Inline **Edit** opens with the task text announced; Enter saves, Escape
   cancels, blank edit announces an error and stays open; focus returns to Edit.
+- The **Search tasks** field is labelled; `/` focuses it, Escape clears a
+  non-empty query, Clear is announced and hidden when empty; results combine with
+  filters and a non-match announces `No tasks match your search.`.
 - All/Active/Done announce selected state (`aria-pressed`); each empty view has
   its distinct empty-state text.
-- Deleting a task announces `Task deleted.` and moves focus predictably; toggling
-  a task off the active filter moves focus to the next/previous checkbox or the
-  input.
+- Progress is hidden with no tasks and otherwise reflects full-list
+  `X of Y done` counts regardless of filter/search; it is not announced as a
+  live region.
+- Deleting a task announces `Task deleted. Undo available.` and moves focus
+  predictably; toggling a task off the active filter/search moves focus to the
+  next/previous visible checkbox or the input.
 - **Clear completed** announces its count, confirmation, and
-  `Cleared N completed task(s).`; focus moves to the input and the button
-  becomes disabled.
+  `Cleared N completed task(s). Undo available.`; focus moves to the input and
+  the button becomes disabled.
+- Undo is announced with a contextual button name, restores delete/clear/import
+  results, clears with its status after 8 seconds, survives filter/search
+  changes, and is discarded by other actions or storage sync.
 - Status messages, errors, and task text remain readable at 320px/mobile width;
   no horizontal scrolling with long 200-character tasks.
-- Export downloads the expected JSON file; import announces replacement and
-  updates the list after confirmation.
+- Export downloads the expected JSON file; import announces replacement
+  (`Imported N task(s). Undo available.`) and updates the list after
+  confirmation.
 
 For each run, record OS/browser versions, assistive-technology name/version,
 pass/fail, and notes. Mark this item complete in `plan.md` and `todo.md` once

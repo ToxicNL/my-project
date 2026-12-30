@@ -29,7 +29,7 @@ test("keyboard flow supports add, check, delete, and focus management", async ({
   await expect(page.locator(".task")).toHaveCount(0);
   await expect(page.locator("#empty-state")).toBeVisible();
   await expect(page.locator("#task-input")).toBeFocused();
-  await expect(page.locator(STATUS)).toHaveText("Task deleted.");
+  await expect(page.locator(STATUS)).toHaveText("Task deleted. Undo available.");
   await expect(page.locator(STATUS)).toHaveAttribute("data-tone", "success");
 });
 

@@ -171,7 +171,7 @@ test("edit, delete, import, clear, storage sync, and reload respect the active f
   });
   const importDialog = await importDialogPromise;
   await importDialog.accept();
-  await expect(page.locator("#status")).toHaveText("Imported 2 tasks.");
+  await expect(page.locator("#status")).toHaveText("Imported 2 tasks. Undo available.");
   await expect(page.getByRole("checkbox", { name: "Imported done" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Imported active" })).toHaveCount(0);
 
@@ -181,7 +181,7 @@ test("edit, delete, import, clear, storage sync, and reload respect the active f
     await dialog.accept();
   });
   await page.locator("#clear-completed-btn").click();
-  expect(clearDialogMessage).toBe("Clear 1 completed task? This can't be undone.");
+  expect(clearDialogMessage).toBe("Clear 1 completed task?");
   await expect(emptyState).toHaveText("No completed tasks yet.");
   await expect(page.locator("#remaining-count")).toHaveText("1 task left");
   await expect(page.locator("#clear-completed-btn")).toBeDisabled();

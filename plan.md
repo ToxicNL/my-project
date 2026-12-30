@@ -4,16 +4,19 @@
 
 - **Live site:** <https://toxicnl.github.io/my-project/> (default GitHub Pages
   project URL; no custom domain configured; Pages source is **GitHub Actions**).
-- **Implementation:** all planned in-app features, UI/accessibility work, and
-  optimization are complete. No additional in-app features are scheduled.
-- **Verification:** `npm test` passes 75/75 unit tests (3 files);
-  `npm run test:e2e` passes 39/39 Playwright Chromium tests (11 specs) at the
+- **Implementation:** all planned in-app features (including search, progress,
+  and one-level undo), UI/accessibility work, and optimization are complete. No
+  additional in-app features are scheduled.
+- **Verification:** `npm test` passes 85/85 unit tests (3 files);
+  `npm run test:e2e` passes 49/49 Playwright Chromium tests (12 specs) at the
   default root and with `BASE_PATH=/project-checklist/`; `npm run build`
-  succeeds. Live HTTP checks and 48/48 live browser checks passed on 2026-12-30.
+  succeeds. The live site remains the earlier verified build (HTTP checks and
+  48/48 live browser checks on 2026-12-30) until the next push to `main`; the
+  new local changes are verified by the test suite.
 - **Pending:** manual screen-reader and real-device checks (see `todo.md`).
 - **Related docs:** [README.md](README.md) covers usage and commands;
-  [changelog.md](changelog.md) records the optimization baseline and results;
-  [todo.md](todo.md) tracks remaining manual checks.
+  [changelog.md](changelog.md) records the optimization baseline and OPT-02..06
+  results; [todo.md](todo.md) tracks remaining manual checks.
 
 ## What the program does
 
@@ -26,15 +29,28 @@ no account, server, or backend.
 - Edit task text in place with the per-row **Edit** button and inline Save/Cancel
   editor. Enter saves, Escape cancels, and blank edits are rejected with an
   announced error while staying in edit mode.
-- Check a task off, or delete it. Add, edit, delete, clear, and import results
-  are announced through the status live region.
+- Check a task off, or delete it. Add, edit, delete, clear, import, and undo
+  results are announced through the status live region.
+- Search tasks as you type with a labelled search field: case-insensitive,
+  trimmed substring matching combined with filters. `/` focuses search, Escape
+  clears a non-empty query, and a Clear button appears while the query is
+  non-empty. Search only changes visible rows; the full list stays in memory and
+  storage.
 - Filter tasks with native **All / Active / Done** buttons (`aria-pressed`).
-  Filtering changes only the visible rows; the full list stays in memory and
-  storage, and each filter has a distinct empty state.
-- Show a visible remaining-task count (`N task(s) left`) across all incomplete
-  tasks, regardless of the active filter.
+  Filtering and searching change only the visible rows; each filter has a
+  distinct empty state, and a non-matching search shows `No tasks match your
+  search.`.
+- Show a visible remaining-task count (`N task(s) left`) and a native progress
+  bar with `X of Y done`. Both use full-list counts regardless of active
+  filter/search; progress is hidden when there are no tasks.
+- Undo a successful delete, clear completed, or import replace within 8 seconds
+  using the Undo button beside the status message. Only one level is kept in
+  memory and it is not persisted; other actions, storage sync, reload, or
+  closing the tab discard it. Filter/search changes keep it.
 - Clear completed tasks after confirmation, preserving active tasks and focusing
   the input; the button is count-aware and disabled when nothing is completed.
+  The confirm copy is `Clear N completed task(s)?` (no "can't be undone" because
+  Undo is offered).
 - Auto-save tasks and their checked state in the browser (`localStorage`, key
   `project-checklist:v1`), so the list survives closing and reopening the page.
 - Keep other open tabs in sync through the browser's `storage` event.
@@ -98,23 +114,38 @@ no account, server, or backend.
   filter/primary actions using accent styles; lighter `--border` is decorative
   only.
 - Filter controls are native buttons in a `role="group"` labelled **Filter tasks**
-  with `aria-pressed` selected state and keyboard operation.
+  with `aria-pressed` selected state and keyboard operation. Search is a labelled
+  `type="search"` input; `#clear-search-btn` is hidden when empty and has
+  `aria-label="Clear search"`. The `/` shortcut focuses search only when focus is
+  not in an input/textarea/select/contenteditable and no modifier is held; Escape
+  clears a non-empty query. `#task-progress` uses native `<progress>` with DOM
+  `value`/`max` and an `aria-hidden` visible label, and is hidden when there are
+  no tasks; it is not a live region. `#undo-btn` has a contextual aria-label
+  (`Undo delete`, `Undo clear completed`, `Undo import`) and sits beside `#status`
+  outside the live region.
 - Inline editing uses labels `Edit task: <text>`, `Save "<text>"`, and
   `Cancel editing "<text>"`; Enter saves, Escape cancels, and blank edits show an
   error status and `aria-invalid` while staying open. An editing row omits the
   checkbox, Delete, and Edit controls so it cannot trigger them accidentally.
+  Editing that no longer matches the active filter/search removes its row and
+  moves focus to the next/previous visible Edit button or the task input.
 - `#status` is the single polite live region; errors persist and non-error
-  statuses auto-clear. The remaining count is plain visible text (not a live
-  region).
+  statuses auto-clear after 4 s. Undo statuses and the Undo button clear together
+  after 8 s (`UNDO_TIMEOUT_MS`). Delete/clear/import success copy includes
+  `Undo available.`; restore messages are `Task restored.`, `Restored N
+  completed task(s).`, and `Previous list restored.`. The remaining count and
+  progress label are plain visible text (not live regions).
 - Focus management: delete moves to the next/previous checkbox or the input;
-  toggle moves focus when the row leaves the active filter; clear moves focus to
-  the input; edit restores focus to Edit; disabling Clear completed while focused
+  toggle removes a row leaving the view and moves focus to the next/previous
+  visible checkbox or input; clear focuses the input; edit restores focus to
+  Edit; undo focuses the task input; disabling Clear completed while focused
   moves focus to the input.
 - Initial focus stays on the document (no `autofocus`), so the first Tab reaches
   the task input.
-- Buttons, filter controls, Edit/Delete, labels, and editor controls meet 44 px
-  targets (48 px on coarse pointers); disabled Clear completed stays readable
-  without opacity dimming; motion respects `prefers-reduced-motion`.
+- Buttons, filter controls, Edit/Delete, labels, editor controls, task/search
+  inputs, visible Clear search, and visible Undo meet 44 px targets (48 px on
+  coarse pointers); disabled Clear completed stays readable without opacity
+  dimming; motion respects `prefers-reduced-motion`.
 - `npm run preview` serves real 404s, sends CSP and security headers, caches
   `/assets/*` immutably, and serves HTML with `no-cache`. The CSP allows
   same-origin scripts and styles only: no inline scripts/styles/handlers or
@@ -142,12 +173,19 @@ no account, server, or backend.
 - `updateTaskText(tasks, id, rawText)` immutably updates matching text, trims and
   caps at 200 characters, preserves `id`/`done`, and returns `null` for unknown
   ids or blank input.
-- `filterTasks(tasks, filter)` returns a filtered array for `all`, `active`, or
-  `done` without mutating the full `tasks` array. The active filter is derived UI
-  state, defaults to `all`, and resets on reload.
-- `countRemaining(tasks)` counts all incomplete tasks regardless of the active
-  filter; `removeCompleted(tasks)` returns a new array containing only incomplete
-  tasks.
+- `filterTasks(tasks, filter, query)` returns a filtered array for `all`,
+  `active`, or `done` combined with optional trimmed case-insensitive substring
+  search, without mutating the full `tasks` array. `matchesTask(task, filter,
+  query)` applies the same rules to one task. The active filter (`all` default)
+  and search query (`""` default) are derived UI state, not persisted, and reset
+  on reload.
+- `getTaskStats(tasks)` returns `{ total, completed, remaining }` in one pass;
+  `countRemaining(tasks)` counts all incomplete tasks regardless of active
+  filter/search; `setTaskDone(tasks, id, done)` immutably updates a task or
+  returns `null` for invalid/unknown input; `removeCompleted(tasks)` returns a
+  new array containing only incomplete tasks.
+- Progress uses full-list `getTaskStats` counts; undo snapshots (`pendingUndo`)
+  are in-memory one-level task arrays for 8 seconds and are never stored.
 - Unreadable data is backed up to `project-checklist:v1:backup` only if no backup
   exists; an existing backup is preserved (first backup wins).
 - Bump or version the storage key if the task shape changes.
@@ -156,15 +194,15 @@ no account, server, or backend.
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Page shell, all element IDs, filter controls, and static meta tags |
-| `src/main.js` | DOM wiring, rendering, editing, filters, counts, events, status messages, tab sync |
-| `src/tasks.js` | Pure task rules: create, validate, add-error classification, update/filter/count/remove helpers, import/export payloads |
+| `index.html` | Page shell, all element IDs, search/filter/progress/undo controls, and static meta tags |
+| `src/main.js` | DOM wiring, rendering, editing, search, filters, counts, progress, undo, events, status messages, tab sync |
+| `src/tasks.js` | Pure task rules: create, validate, add-error classification, update/filter/search/stats/set-done/count/remove helpers, import/export payloads |
 | `src/storage.js` | Load, save, and backup tasks in injected storage |
-| `src/style.css` | Styling (single stylesheet, ≥3:1 control borders, editor/filter/count/disabled styles, reduced-motion support) |
+| `src/style.css` | Styling (single stylesheet, ≥3:1 control borders, search/progress/editor/filter/count/undo/disabled styles, reduced-motion support) |
 | `tests/tasks.test.js` | Unit tests for task rules, helper functions, add validation, and import validation |
 | `tests/storage.test.js` | Unit tests for storage load/save/backup behavior |
 | `tests/preview-hardening.test.js` | Unit tests for base paths, CSP/preview helpers, and private indexing files |
-| `e2e/` | 11 Playwright specs covering keyboard, editing, counts, clearing, filters, persistence, import/export, preview hardening, styles, responsive UX, and deployment files |
+| `e2e/` | 12 Playwright specs covering keyboard, editing, counts, clearing, filters, search/progress/undo, persistence, import/export, preview hardening, styles, responsive UX, and deployment files |
 | `playwright.config.js` | Chromium E2E config; builds fresh preview on port 4174 with optional `BASE_PATH` |
 | `public/robots.txt` | Copied to the build root; private indexing (`Disallow: /`) |
 | `public/404.html` | Static not-found page, copied to the build root; base-aware home link |
@@ -173,7 +211,7 @@ no account, server, or backend.
 | `.github/workflows/deploy.yml` | GitHub Pages build and deployment workflow |
 | `package.json` | Scripts and dev dependencies (Playwright, Vite, Vitest) |
 | `.gitignore` | Ignores `node_modules/`, `dist/`, local files, and Playwright output |
-| `changelog.md` | Optimization baseline and OPT-02..05 results |
+| `changelog.md` | Optimization baseline and OPT-02..06 results |
 | `README.md` | User-facing overview, usage, commands, and deployment notes |
 | `todo.md` | Completed backlog record and remaining manual checks |
 | `AGENTS.md` | Repository conventions for future agents |
@@ -210,9 +248,12 @@ PowerShell, set `$env:BASE_PATH = '/project-checklist/'` first.
 ## Performance
 
 Optimization work is complete. See [changelog.md](changelog.md) for the baseline
-and OPT-02..05 measurements. Inline-edit open time dropped from ~44 ms to
-~2.3 ms (~95% faster) by replacing only the affected row instead of re-rendering
-the full list; final asset sizes and test counts are recorded there as well.
+and OPT-02..06 measurements. Inline-edit open time dropped from ~44 ms to
+~2.2 ms (~95% faster) by replacing only the affected row instead of re-rendering
+the full list. In OPT-06, search input events took 1.4 ms for a narrow query and
+7.3–7.6 ms for a worst-case all-match query over 1,000 tasks, in line with
+filter rendering (~8 ms); undo restore of a 1,000-task list took 41.6–44.8 ms.
+Final asset sizes and test counts are recorded there as well.
 
 ## Remaining work
 

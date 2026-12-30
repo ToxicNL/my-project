@@ -4,12 +4,14 @@ import {
   MAX_TASK_LENGTH,
   MAX_TASKS,
   buildExportPayload,
-  countRemaining,
   createTask,
   filterTasks,
   getAddTaskError,
+  getTaskStats,
+  matchesTask,
   parseImport,
   removeCompleted,
+  setTaskDone,
   updateTaskText,
 } from "./tasks.js";
 import {
@@ -21,6 +23,7 @@ import {
 } from "./storage.js";
 
 const STATUS_TIMEOUT_MS = 4000;
+const UNDO_TIMEOUT_MS = 8000;
 const SAVE_ERROR_MESSAGE =
   "Couldn't save to this browser's storage. Changes may be lost on reload.";
 const EMPTY_TASK_MESSAGE = "Enter a task name. Blank tasks aren't added.";
@@ -39,17 +42,27 @@ const statusEl = document.querySelector("#status");
 const remainingCountEl = document.querySelector("#remaining-count");
 const filterBar = document.querySelector("#task-filters");
 const filterButtons = [...filterBar.querySelectorAll("[data-filter]")];
+const searchInput = document.querySelector("#task-search");
+const clearSearchBtn = document.querySelector("#clear-search-btn");
+const progressEl = document.querySelector("#task-progress");
+const progressBar = document.querySelector("#task-progress-bar");
+const progressLabel = document.querySelector("#task-progress-label");
+const undoBtn = document.querySelector("#undo-btn");
 
 const storage = getStorage();
 const loaded = loadTasks(storage);
 let tasks = loaded.tasks;
 let editingId = null;
 let activeFilter = "all";
+let searchQuery = "";
+let pendingUndo = null;
 let statusTimer;
+let undoTimer;
 
 init();
 
 function init() {
+  updateSearchControls();
   renderTasks();
   reportLoadIssue();
 
@@ -61,10 +74,15 @@ function init() {
   list.addEventListener("submit", handleEditSubmit);
   list.addEventListener("keydown", handleEditKeydown);
   list.addEventListener("input", handleEditInput);
+  searchInput.addEventListener("input", handleSearchInput);
+  searchInput.addEventListener("keydown", handleSearchKeydown);
+  clearSearchBtn.addEventListener("click", handleClearSearch);
+  document.addEventListener("keydown", handleGlobalKeydown);
   filterBar.addEventListener("click", handleFilterClick);
   exportBtn.addEventListener("click", handleExport);
   importBtn.addEventListener("click", () => importInput.click());
   clearCompletedBtn.addEventListener("click", handleClearCompleted);
+  undoBtn.addEventListener("click", handleUndo);
   importInput.addEventListener("change", handleImport);
   window.addEventListener("storage", handleStorageSync);
 }
@@ -87,9 +105,10 @@ function handleAdd(event) {
   if (!task) return;
 
   tasks = [...tasks, task];
+  clearPendingUndo();
   const saved = saveTasks();
 
-  if (activeFilter !== "done") {
+  if (matchesTask(task, activeFilter, searchQuery)) {
     list.append(buildTaskElement(task));
   }
   updateEmptyState();
@@ -114,12 +133,15 @@ function handleToggle(event) {
   if (!task) return;
 
   const done = checkbox.checked;
-  const updatedTask = { ...task, done };
-  const stillVisible = filterTasks([updatedTask], activeFilter).length > 0;
+  const updated = setTaskDone(tasks, task.id, done);
+  if (!updated) return;
+
+  const updatedTask = updated.find((item) => item.id === task.id);
+  const stillVisible = matchesTask(updatedTask, activeFilter, searchQuery);
   const nextRow = row.nextElementSibling || row.previousElementSibling;
   const hadFocus = row.contains(document.activeElement);
 
-  tasks = tasks.map((item) => (item.id === task.id ? updatedTask : item));
+  tasks = updated;
   clearStatus();
 
   if (!stillVisible) {
@@ -143,6 +165,7 @@ function handleDelete(event) {
   const row = button.closest(".task");
   const id = row.dataset.id;
   const nextRow = row.nextElementSibling || row.previousElementSibling;
+  const snapshot = tasks;
 
   tasks = tasks.filter((item) => item.id !== id);
   clearStatus();
@@ -154,7 +177,14 @@ function handleDelete(event) {
   const focusTarget = nextRow ? nextRow.querySelector(".task__checkbox") : input;
   focusTarget?.focus();
 
-  if (saved) showStatus("Task deleted.", "success");
+  if (saved) {
+    showUndoStatus(
+      "Task deleted. Undo available.",
+      snapshot,
+      "Undo delete",
+      "Task restored.",
+    );
+  }
 }
 
 /* ---------- Edit in place ---------- */
@@ -175,13 +205,71 @@ function updateFilterControls() {
   }
 }
 
+/* ---------- Search ---------- */
+
+function handleSearchInput() {
+  searchQuery = searchInput.value;
+  editingId = null;
+  updateSearchControls();
+  renderTasks();
+}
+
+function handleSearchKeydown(event) {
+  if (event.key !== "Escape" || searchInput.value === "") return;
+  event.preventDefault();
+  clearSearch();
+}
+
+function handleClearSearch() {
+  clearSearch();
+}
+
+function clearSearch() {
+  if (searchQuery === "" && searchInput.value === "") {
+    searchInput.focus();
+    return;
+  }
+
+  searchQuery = "";
+  searchInput.value = "";
+  editingId = null;
+  updateSearchControls();
+  renderTasks();
+  searchInput.focus();
+}
+
+function updateSearchControls() {
+  clearSearchBtn.hidden = searchQuery.length === 0;
+}
+
+function handleGlobalKeydown(event) {
+  if (event.defaultPrevented || event.key !== "/") return;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (isEditableTarget(event.target)) return;
+
+  event.preventDefault();
+  searchInput.focus();
+}
+
+function isEditableTarget(target) {
+  if (!(target instanceof Element)) return false;
+  const tag = target.tagName;
+  return (
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    tag === "SELECT" ||
+    target.isContentEditable
+  );
+}
+
 function handleClearCompleted() {
-  const completed = tasks.filter((task) => task.done).length;
+  const completed = getTaskStats(tasks).completed;
   if (completed === 0) return;
 
-  const message = `Clear ${completed} completed task${plural(completed)}? This can't be undone.`;
+  const message = `Clear ${completed} completed task${plural(completed)}?`;
   if (!window.confirm(message)) return;
 
+  const snapshot = tasks;
   editingId = null;
   tasks = removeCompleted(tasks);
   clearStatus();
@@ -189,7 +277,12 @@ function handleClearCompleted() {
   renderTasks();
   input.focus();
   if (saved) {
-    showStatus(`Cleared ${completed} completed task${plural(completed)}.`, "success");
+    showUndoStatus(
+      `Cleared ${completed} completed task${plural(completed)}. Undo available.`,
+      snapshot,
+      "Undo clear completed",
+      `Restored ${completed} completed task${plural(completed)}.`,
+    );
   }
 }
 
@@ -223,15 +316,24 @@ function handleEditSubmit(event) {
   }
 
   const updatedTask = updated.find((task) => task.id === id);
+  const stillVisible = matchesTask(updatedTask, activeFilter, searchQuery);
+  const nextRow = row.nextElementSibling || row.previousElementSibling;
   tasks = updated;
   editingId = null;
   if (statusEl.textContent === EMPTY_EDIT_MESSAGE) clearStatus();
+  clearPendingUndo();
   const saved = saveTasks();
 
-  const newRow = buildTaskElement(updatedTask);
-  row.replaceWith(newRow);
-  updateEmptyState();
-  newRow.querySelector(".task__edit")?.focus();
+  if (stillVisible) {
+    const newRow = buildTaskElement(updatedTask);
+    row.replaceWith(newRow);
+    updateEmptyState();
+    newRow.querySelector(".task__edit")?.focus();
+  } else {
+    row.remove();
+    updateEmptyState();
+    (nextRow?.querySelector(".task__edit") ?? input)?.focus();
+  }
 
   if (saved) showStatus("Task updated.", "success");
 }
@@ -291,7 +393,9 @@ function replaceTaskRow(task) {
 /* ---------- Rendering ---------- */
 
 function renderTasks() {
-  list.replaceChildren(...filterTasks(tasks, activeFilter).map(buildTaskElement));
+  list.replaceChildren(
+    ...filterTasks(tasks, activeFilter, searchQuery).map(buildTaskElement),
+  );
   updateEmptyState();
 }
 
@@ -372,10 +476,15 @@ function buildTaskElement(task) {
 }
 
 function updateEmptyState() {
-  const visible = filterTasks(tasks, activeFilter);
-  emptyState.hidden = visible.length > 0;
-  if (tasks.length === 0) {
+  const visibleCount = list.children.length;
+  const stats = getTaskStats(tasks);
+  const hasQuery = searchQuery.trim().length > 0;
+
+  emptyState.hidden = visibleCount > 0;
+  if (stats.total === 0) {
     emptyState.textContent = "No tasks yet. Add your first one above.";
+  } else if (visibleCount === 0 && hasQuery) {
+    emptyState.textContent = "No tasks match your search.";
   } else if (activeFilter === "active") {
     emptyState.textContent = "No active tasks. Everything is done.";
   } else if (activeFilter === "done") {
@@ -383,23 +492,32 @@ function updateEmptyState() {
   } else {
     emptyState.textContent = "No tasks match this filter.";
   }
-  updateRemainingCount();
-  updateClearCompletedButton();
+  updateRemainingCount(stats);
+  updateClearCompletedButton(stats);
+  updateProgress(stats);
 }
 
-function updateRemainingCount() {
-  const remaining = countRemaining(tasks);
+function updateRemainingCount(stats) {
+  const remaining = stats.remaining;
   remainingCountEl.textContent = `${remaining} task${plural(remaining)} left`;
 }
 
-function updateClearCompletedButton() {
-  const completed = tasks.filter((task) => task.done).length;
+function updateClearCompletedButton(stats) {
+  const completed = stats.completed;
   if (document.activeElement === clearCompletedBtn && completed === 0) {
     input.focus();
   }
   clearCompletedBtn.disabled = completed === 0;
   clearCompletedBtn.textContent =
     completed > 0 ? `Clear completed (${completed})` : "Clear completed";
+}
+
+function updateProgress(stats) {
+  const { total, completed } = stats;
+  progressEl.hidden = total === 0;
+  progressBar.max = Math.max(total, 1);
+  progressBar.value = completed;
+  progressLabel.textContent = `${completed} of ${total} done`;
 }
 
 /* ---------- Export / import ---------- */
@@ -478,13 +596,19 @@ async function handleImport(event) {
     return;
   }
 
+  const previousTasks = tasks;
   tasks = imported;
   editingId = null;
   const saved = saveTasks();
   renderTasks();
 
   if (saved) {
-    showStatus(`Imported ${incoming} task${plural(incoming)}.`, "success");
+    showUndoStatus(
+      `Imported ${incoming} task${plural(incoming)}. Undo available.`,
+      previousTasks,
+      "Undo import",
+      "Previous list restored.",
+    );
   } else {
     showStatus(
       `Imported ${incoming} task${plural(incoming)}, but couldn't save to this browser's storage. Export a copy before closing this tab.`,
@@ -564,6 +688,7 @@ function handleStorageSync(event) {
 /* ---------- Status message ---------- */
 
 function showStatus(message, tone = "info") {
+  clearPendingUndo();
   clearTimeout(statusTimer);
   statusEl.textContent = message;
   statusEl.dataset.tone = tone;
@@ -573,10 +698,46 @@ function showStatus(message, tone = "info") {
   }
 }
 
+function showUndoStatus(message, snapshot, label, restoreMessage) {
+  clearPendingUndo();
+  clearTimeout(statusTimer);
+  pendingUndo = { tasks: snapshot, restoreMessage };
+  undoBtn.hidden = false;
+  undoBtn.setAttribute("aria-label", label);
+  statusEl.textContent = message;
+  statusEl.dataset.tone = "success";
+
+  undoTimer = setTimeout(() => {
+    clearPendingUndo();
+    clearStatus();
+  }, UNDO_TIMEOUT_MS);
+}
+
 function clearStatus() {
   clearTimeout(statusTimer);
+  clearPendingUndo();
   statusEl.textContent = "";
   delete statusEl.dataset.tone;
+}
+
+function clearPendingUndo() {
+  clearTimeout(undoTimer);
+  pendingUndo = null;
+  undoBtn.hidden = true;
+  undoBtn.setAttribute("aria-label", "Undo");
+}
+
+function handleUndo() {
+  if (!pendingUndo) return;
+
+  const { tasks: snapshot, restoreMessage } = pendingUndo;
+  clearStatus();
+  editingId = null;
+  tasks = snapshot;
+  const saved = saveTasks();
+  renderTasks();
+  input.focus();
+  if (saved) showStatus(restoreMessage, "success");
 }
 
 /* ---------- Helpers ---------- */

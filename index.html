@@ -36,6 +36,28 @@
         <button type="submit" class="btn btn--primary">Add task</button>
       </form>
 
+      <div class="task-search" role="search" aria-label="Search tasks">
+        <label class="sr-only" for="task-search">Search tasks</label>
+        <input
+          id="task-search"
+          name="search"
+          class="task-search__input"
+          type="search"
+          placeholder="Search tasks"
+          autocomplete="off"
+          aria-controls="task-list"
+        />
+        <button
+          id="clear-search-btn"
+          type="button"
+          class="btn task-search__clear"
+          aria-label="Clear search"
+          hidden
+        >
+          Clear
+        </button>
+      </div>
+
       <div id="task-filters" class="task-filters" role="group" aria-label="Filter tasks">
         <button type="button" class="btn task-filters__btn" data-filter="all" aria-pressed="true">
           All
@@ -46,6 +68,19 @@
         <button type="button" class="btn task-filters__btn" data-filter="done" aria-pressed="false">
           Done
         </button>
+      </div>
+
+      <div id="task-progress" class="task-progress" hidden>
+        <progress
+          id="task-progress-bar"
+          class="task-progress__bar"
+          max="1"
+          value="0"
+          aria-label="Completed tasks"
+        ></progress>
+        <span id="task-progress-label" class="task-progress__label" aria-hidden="true">
+          0 of 0 done
+        </span>
       </div>
 
       <ul id="task-list" class="task-list" aria-label="Tasks"></ul>
@@ -75,7 +110,10 @@
           </button>
           <input id="import-input" type="file" accept="application/json,.json" hidden />
         </div>
-        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <div class="status-row">
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+          <button id="undo-btn" type="button" class="btn status-row__undo" hidden>Undo</button>
+        </div>
       </footer>
     </main>
   </body>

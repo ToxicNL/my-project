@@ -42,8 +42,9 @@ test("import replaces tasks after confirmation", async ({ page }) => {
   expect(dialog.message()).toContain("Replace your current 1 task with 2 imported tasks?");
   await dialog.accept();
 
-  await expect(page.locator("#status")).toHaveText("Imported 2 tasks.");
+  await expect(page.locator("#status")).toHaveText("Imported 2 tasks. Undo available.");
   await expect(page.locator("#status")).toHaveAttribute("data-tone", "success");
+  await expect(page.getByRole("button", { name: "Undo import" })).toBeVisible();
   await expect(page.locator(".task")).toHaveCount(2);
   await expect(page.getByRole("checkbox", { name: "Imported one" })).not.toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Imported two" })).toBeChecked();

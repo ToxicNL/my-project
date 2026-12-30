@@ -71,7 +71,9 @@ test("long tasks wrap without horizontal overflow at 320, 768, and 1280px", asyn
   }
 });
 
-test("Tab order follows the form, filters, task controls, and footer actions", async ({ page }) => {
+test("Tab order follows the form, search, filters, task controls, and footer actions", async ({
+  page,
+}) => {
   await page.addInitScript(
     ({ key }) => {
       localStorage.setItem(key, JSON.stringify([{ id: "seed", text: "Done task", done: true }]));
@@ -83,6 +85,7 @@ test("Tab order follows the form, filters, task controls, and footer actions", a
   const expected = [
     { id: "task-input" },
     { type: "submit" },
+    { id: "task-search" },
     { filter: "all" },
     { filter: "active" },
     { filter: "done" },

@@ -34,6 +34,29 @@ export function updateTaskText(tasks, id, rawText) {
 }
 
 /**
+ * Returns a new task list with the matching task's done state updated.
+ * Returns null when the id or done value is invalid or the id is unknown.
+ */
+export function setTaskDone(tasks, id, done) {
+  if (
+    !Array.isArray(tasks) ||
+    typeof id !== "string" ||
+    !id ||
+    typeof done !== "boolean"
+  ) {
+    return null;
+  }
+
+  let found = false;
+  const updated = tasks.map((task) => {
+    if (task.id !== id) return task;
+    found = true;
+    return { ...task, done };
+  });
+  return found ? updated : null;
+}
+
+/**
  * Returns why a new task cannot be added, or null when it can.
  * Empty input is reported before the task cap.
  */
@@ -91,9 +114,20 @@ export function parseImport(data) {
   return tasks ? { ok: true, tasks } : { ok: false, error: "invalid" };
 }
 
+export function getTaskStats(tasks) {
+  const stats = { total: 0, completed: 0, remaining: 0 };
+  if (!Array.isArray(tasks)) return stats;
+
+  for (const task of tasks) {
+    stats.total += 1;
+    if (task.done) stats.completed += 1;
+    else stats.remaining += 1;
+  }
+  return stats;
+}
+
 export function countRemaining(tasks) {
-  if (!Array.isArray(tasks)) return 0;
-  return tasks.filter((task) => !task.done).length;
+  return getTaskStats(tasks).remaining;
 }
 
 export function removeCompleted(tasks) {
@@ -101,12 +135,25 @@ export function removeCompleted(tasks) {
   return tasks.filter((task) => !task.done);
 }
 
-export function filterTasks(tasks, filter = "all") {
+/**
+ * Returns whether a task passes the active filter and search query.
+ * The query is trimmed and matched case-insensitively against task text.
+ */
+export function matchesTask(task, filter = "all", query = "") {
+  if (!task || typeof task.text !== "string") return false;
+  if (filter === "active" && task.done) return false;
+  if (filter === "done" && !task.done) return false;
+  if (filter !== "all" && filter !== "active" && filter !== "done") return false;
+
+  const needle = normalizeQuery(query);
+  if (!needle) return true;
+  return task.text.toLowerCase().includes(needle);
+}
+
+export function filterTasks(tasks, filter = "all", query = "") {
   if (!Array.isArray(tasks)) return [];
-  if (filter === "all") return tasks.slice();
-  if (filter === "active") return tasks.filter((task) => !task.done);
-  if (filter === "done") return tasks.filter((task) => task.done);
-  return [];
+  if (filter !== "all" && filter !== "active" && filter !== "done") return [];
+  return tasks.filter((task) => matchesTask(task, filter, query));
 }
 
 export function buildExportPayload(tasks, now = new Date()) {
@@ -115,6 +162,10 @@ export function buildExportPayload(tasks, now = new Date()) {
     exportedAt: now.toISOString(),
     tasks: tasks.map(({ text, done }) => ({ text, done })),
   };
+}
+
+function normalizeQuery(query) {
+  return typeof query === "string" ? query.trim().toLowerCase() : "";
 }
 
 function getTaskList(data) {
