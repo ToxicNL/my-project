@@ -166,9 +166,10 @@ PowerShell, set `$env:BASE_PATH = '/project-checklist/'` first.
   `X-Frame-Options`, HSTS, or custom caching. A fronting proxy/CDN would be
   needed for full response-header parity and is out of scope.
 - `noindex` and `Disallow: /` discourage indexing but do not restrict access.
-- External actions still needed: choose/confirm the production origin/domain,
-  connect the repository to GitHub Pages with Actions as the source, run the
-  workflow, and verify the live URL.
+- Live deployment: <https://toxicnl.github.io/my-project/> (default GitHub
+  Pages project URL; no custom domain configured). Repository **Settings → Pages
+  → Source** is **GitHub Actions**; pushes to `main` and manual dispatch deploy
+  through `.github/workflows/deploy.yml`.
 
 ## Status
 
@@ -193,11 +194,31 @@ Implemented and verified in the app:
   Playwright Chromium tests at the default root and with
   `BASE_PATH=/project-checklist/`; `npm run build` succeeds.
 
-Still pending before production:
+Live deployment and verification (2026-12-30):
 
-- Determine the production origin/domain and connect the repository to GitHub
-  Pages with Actions as the source; run `.github/workflows/deploy.yml` and verify
-  the live URL.
+- Deployed at <https://toxicnl.github.io/my-project/> from `main` via
+  **Actions → Deploy to GitHub Pages** (workflow run `52694497112`, success).
+  The production origin uses the default project Pages URL; no custom domain is
+  configured.
+- Live checks passed (HTTP checks plus 48/48 browser checks): `/my-project`
+  301-redirects to `/my-project/`; the page and hashed assets return `200` under
+  `/my-project/assets/...`; unknown paths return `404` with the static "Page not
+  found" body and `/my-project/` home link.
+- Live head has the build-injected CSP meta (same-origin scripts/styles, `data:`
+  images only, no `frame-ancestors`), `robots: noindex`, and
+  `referrer: strict-origin-when-cross-origin`, with no canonical link;
+  `robots.txt` returns `200` with `Disallow: /` and no `Sitemap` line. GitHub
+  Pages sends HSTS but no CSP header, `nosniff`, `X-Frame-Options`, or custom
+  cache rules (assets use `Cache-Control: max-age=600`).
+- Live smoke test passed: initial focus/Tab, add, checkbox/Space toggle, inline
+  edit, All/Active/Done filters with empty state, remaining count, delete, Clear
+  completed confirm/focus, reload persistence, JSON export download, import
+  replacement with confirmation and reload, plus 320px no horizontal overflow.
+  Zero console errors, page errors, failed requests, CSP violations, or external
+  requests during app use.
+
+Still pending:
+
 - Complete manual screen-reader and real-device checks.
 
 Intentionally skipped for the private GitHub Pages deployment: canonical link,

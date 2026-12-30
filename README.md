@@ -63,7 +63,7 @@ Browser flows are covered by Playwright tests in `e2e/` using Chromium. Install 
 npx playwright install chromium
 ```
 
-Then run the suite; it builds a fresh `dist/` and serves it on port 4174. The current suite has 75 unit tests and 30 Chromium E2E tests (run at the default root and with the subpath setting below):
+Then run the suite; it builds a fresh `dist/` and serves it on port 4174. The current suite has 75 unit tests and 39 Chromium E2E tests (run at the default root and with the subpath setting below):
 
 ```bash
 npm run test:e2e
@@ -97,7 +97,7 @@ npm run preview
 
 ## Deploy to GitHub Pages
 
-The site is configured for private indexing (`<meta name="robots" content="noindex" />` and `robots.txt` with `Disallow: /`), with no canonical link or sitemap. There is no production origin/domain configured yet. `noindex` and `Disallow` discourage search engines but do not restrict access; a Pages site is still reachable by URL.
+The site is live at <https://toxicnl.github.io/my-project/> using the default GitHub Pages project URL (no custom domain is configured). It is configured for private indexing (`<meta name="robots" content="noindex" />` and `robots.txt` with `Disallow: /`), with no canonical link or sitemap. `noindex` and `Disallow` discourage search engines but do not restrict access; a Pages site is still reachable by URL.
 
 `.github/workflows/deploy.yml` deploys `dist/` to GitHub Pages on pushes to `main` (and manual workflow dispatch):
 

@@ -2,7 +2,7 @@
 
 ## Scope
 
-All 15 executable actions below are implemented and verified (see `plan.md` Status and the commit history). The three original **Possible next steps (not scheduled)** are now complete: edit in place, filters + remaining count, and clear completed. Accounts/cloud/backend stay excluded.
+All 15 executable actions below are implemented and verified (see `plan.md` Status and the commit history). The three original **Possible next steps (not scheduled)** are now complete: edit in place, filters + remaining count, and clear completed. Accounts/cloud/backend stay excluded. The GitHub Pages deployment is live and verified at <https://toxicnl.github.io/my-project/> using the default project URL (GitHub Actions source; no custom domain).
 
 **Urgency scale:** 1–10, relative to this optional backlog (10 = most urgent). Each change includes its unit tests (`npm test`) and a browser check (which can use `npm run test:e2e`) as part of done. No new npm dependencies.
 
@@ -28,11 +28,14 @@ All 15 executable actions below are implemented and verified (see `plan.md` Stat
 
 ## Blocked / not executable yet
 
-These are on `plan.md` but cannot be completed without something outside the codebase:
+This item is on `plan.md` but cannot be completed without something outside the codebase:
 
-- **Determine production origin/domain** — needs your decision; no production origin is configured yet.
-- **Connect the repository to GitHub Pages, enable Pages with GitHub Actions as the source, run `.github/workflows/deploy.yml`, and verify the live URL** — needs repository/Pages access; the workflow and base-path handling are ready.
 - **Manual screen-reader and real-device checks** — needs a human with assistive technology/hardware.
+
+Completed externally (2026-12-30):
+
+- **Production origin/domain** — uses the default GitHub Pages project URL <https://toxicnl.github.io/my-project/>; no custom domain configured.
+- **GitHub Pages deployment and live verification** — repository Pages source set to GitHub Actions; the "Deploy to GitHub Pages" workflow ran successfully (`52694497112`) and the live URL passed HTTP and browser verification (see `plan.md` Status).
 
 Intentionally skipped because the site is private (`noindex` + `Disallow: /`) on GitHub Pages: canonical link, `public/sitemap.xml`, and the `robots.txt` `Sitemap:` line. Full response-header parity (CSP header, `nosniff`, `X-Frame-Options`, HSTS, custom caching) is unavailable on GitHub Pages without a fronting proxy/CDN and is out of scope.
 

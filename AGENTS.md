@@ -115,7 +115,10 @@ base URL from the same variable.
 - `.github/workflows/deploy.yml` — GitHub Pages workflow: pushes to `main` plus
   `workflow_dispatch`; uses `actions/configure-pages` base path as `BASE_PATH`,
   builds with `npm ci`, and deploys `dist` via the Pages actions. No SPA
-  catch-all rewrite, and no host config files (`_headers`/`_redirects`).
+  catch-all rewrite, and no host config files (`_headers`/`_redirects`). Pages
+  source is GitHub Actions; the live site is
+  <https://toxicnl.github.io/my-project/> (default project URL, no custom
+  domain, verified 2026-12-30).
 - `README.md`, `plan.md`, `todo.md` — user-facing docs, current plan/status, and
   prioritized backlog (unique task IDs and urgency scores). Keep them and this
   file in sync when behavior, constants, storage keys, commands, or scope
