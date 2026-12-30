@@ -274,3 +274,64 @@ Measured with a temporary Playwright/Chromium script (removed afterwards) on a
   the new `e2e/regressions.spec.js` (13 tests) and updated copy/design/header
   assertions; `npm run build` succeeds; `npm audit` reports 0 vulnerabilities.
 - Only manual screen-reader and real-device checks remain pending.
+
+## OPT-08 — baseline and dependency health (Phase 0, 2026-12-30)
+
+Established the OPT-08 lab baseline before changing code. Conditions: fresh
+`vite preview` builds on `http://127.0.0.1:4174` at root and with
+`BASE_PATH=/project-checklist/`; headless Playwright 1.66.1 (Chromium
+161.0.8219.4); viewport 1280×800; no CPU/network throttling; new browser context
+per audit; localStorage seeded with 1,000 active tasks; 3 runs per build with 5
+in-page iterations per interaction; 3-run median shown, ranges in parentheses.
+Load metrics use Navigation Timing plus buffered `PerformanceObserver` entries
+(LCP/CLS); field CrUX data is unavailable for this private low-traffic site, so
+all numbers are lab-only. A temporary audit script (gitignored under
+`test-results/`, removed after the final OPT-08 audit) and a fresh preview were
+used; no worker/service-worker cache was active.
+
+| Metric | Root `/` | Subpath `/project-checklist/` |
+| --- | --- | --- |
+| Build raw / gzip total (excl. WOFF2) | 31,271 / 10,026 B | 31,361 / 10,054 B |
+| `index.html` raw / gzip | 5,723 / 1,754 B | 5,777 / 1,764 B |
+| CSS raw / gzip | 9,792 / 2,776 B | 9,810 / 2,787 B |
+| JS raw / gzip | 15,287 / 5,177 B | 15,287 / 5,177 B |
+| WOFF2 font | 33,996 B | 33,996 B |
+| Load wall (median) | 37 ms (35–38) | 45 ms (37–50) |
+| Navigation DCL / load | 30.4 / 34.9 ms | 37.1 / 42.4 ms |
+| TTFB / FCP / LCP | 1.9 / 60 / 60 ms | 2.3 / 72 / 72 ms |
+| CLS | 0 | 0 |
+| Filter Active (1,000 rows) | 16.0 ms (14.2–16.0) | 16.3 ms (15.5–17.2) |
+| Filter All (1,000 rows) | 13.9 ms (13.8–19.4) | 16.0 ms (14.3–16.0) |
+| Search `task` (all-match, 1,000 rows) | 9.4 ms (9.3–10.2) | 10.7 ms (9.8–11.2) |
+| Search `task 90` (narrow, 11 rows) | 0.5 ms (0.4–0.5) | 0.4 ms (0.3–0.5) |
+| Search `zzzz` (no match) | 0.2 ms (0.1–0.2) | 0.1 ms (0.1–0.2) |
+| Search cleared (1,000 rows) | 8.8 ms (8.1–9.8) | 8.5 ms (8.2–9.0) |
+| Open inline edit | 2.0 ms (1.8–3.4) | 2.0 ms (2.0–3.6) |
+| First checkbox toggle | 0.5 ms (0.4–0.5) | 0.4 ms (0.4–0.5) |
+| Delete first task | 1.8 ms (1.0–2.1) | 1.7 ms (1.3–1.8) |
+| Undo delete (restore 1,000 rows) | 15.0 ms (14.4–15.5) | 15.5 ms (14.9–20.4) |
+| Import 1,000 tasks (file input to status) | 104 ms (102–120) | 107 ms (97–190) |
+| Clear 500 completed (button to status) | 73 ms (59–82) | 79 ms (76–85) |
+
+- Baseline findings: full-list render/search/filter (9–16 ms) and full-list
+  undo/import/clear remain the visible 1,000-task costs; `content-visibility`
+  already keeps narrow search, toggle, delete, and edit opening at ~0.4–2 ms.
+  Load is fast on localhost with zero CLS and LCP equal to FCP at 60–72 ms; the
+  font did not produce measurable layout shift in this lab run. The audit's
+  root vs subpath differences are within noise except the subpath's slightly
+  larger HTML and wall/load timings.
+- Dependency health (Phase 0b): `npm ls --all` shows only expected unmet
+  optional dependencies (platform/optional tooling for Vite/Vitest); no invalid
+  or missing required packages. `npm outdated` reports nothing; `npm audit`
+  reports 0 vulnerabilities. Installed devDependencies: vite 8.4.6, vitest
+  5.1.2, @playwright/test 1.66.1; package-lock lockfileVersion 3 with 66
+  packages and no production dependencies. Node engines
+  `^22.12.0 || >=24.0.0` match CI setup (Node 24; local Node 26.12.1, npm
+  11.16.0). GitHub Actions workflow pins full commit SHAs and remains
+  compatible; no dependency upgrade or lockfile change is needed. The Vitest v5
+  `{ bench }` fixture and `benchmark.include` configuration are available for
+  Phase 1 as planned.
+- Regression budgets for OPT-08: JS gzip ≤ 6 KB, CSS gzip ≤ 3 KB, HTML gzip
+  ≤ 1.9 KB, font ≤ 36 KB, total excluding WOFF2 ≤ 70 KB raw; interaction medians
+  must not regress beyond noise, with Phase 2 targeting full-list
+  filter/search render cost.

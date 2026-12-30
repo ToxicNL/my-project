@@ -17,7 +17,8 @@
 - **Pending:** manual screen-reader and real-device checks (see `todo.md`).
 - **Related docs:** [README.md](README.md) covers usage and commands;
   [changelog.md](changelog.md) records the optimization baseline and OPT-02..07
-  results; [todo.md](todo.md) tracks remaining manual checks.
+  results plus the OPT-08 baseline; [todo.md](todo.md) tracks remaining manual
+  checks.
 
 ## What the program does
 
@@ -248,7 +249,7 @@ no account, server, or backend.
 | `.github/workflows/deploy.yml` | GitHub Pages verify-then-deploy workflow with pinned actions, Node 24, and timeouts |
 | `package.json` | Scripts, dev dependencies (Playwright, Vite, Vitest), and Node engines `^22.12.0 || >=24.0.0` |
 | `.gitignore` | Ignores `node_modules/`, `dist/`, local files, and Playwright output |
-| `changelog.md` | Optimization baseline and OPT-02..07 results |
+| `changelog.md` | Optimization baseline and OPT-02..07 results plus OPT-08 measurements |
 | `README.md` | User-facing overview, usage, commands, and deployment notes |
 | `todo.md` | Completed backlog record and remaining manual checks |
 | `AGENTS.md` | Repository conventions for future agents |
@@ -293,7 +294,11 @@ filter rendering (~8 ms); undo restore of a 1,000-task list took 41.6–44.8 ms.
 In OPT-07, the Field Ledger redesign added a 33.99 KB self-hosted font and
 `content-visibility: auto`; on a 1,000-task preview, median load wall time was
 ~177 ms, narrow search ~2.2 ms, all-match search ~8.2 ms, and first toggle
-~1.3 ms. Final asset sizes and test counts are recorded there as well.
+~1.3 ms. OPT-08 Phase 0 re-baselined the current build (assets unchanged, depends
+missing only expected optional platform packages, zero audit findings, 0 CLS);
+full-list filter/search render remained the main 1,000-task cost (9–16 ms), and
+optimization work continues in `changelog.md`. Final asset sizes and test counts
+are recorded there as well.
 
 ## Remaining work
 
