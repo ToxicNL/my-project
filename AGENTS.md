@@ -86,3 +86,8 @@ lint/typecheck commands; none exist.
 - Keep the contrast tokens in `src/style.css`: placeholder uses `--placeholder`
   (same value as `--muted`) and Delete is never dimmed with opacity. Buttons,
   Delete, and task labels have at least 44 px targets (48 px on coarse pointers).
+
+## Working rules
+
+- Run npm test before saying a change is done.
+- Do not add a new npm dependency without asking me first.
