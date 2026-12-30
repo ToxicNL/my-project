@@ -206,10 +206,15 @@ base URL from the same variable.
   backlog/manual-check status (unique task IDs and historical urgency scores).
   Keep them, `changelog.md`, and this file in sync when behavior, constants,
   storage keys, commands, scope, or performance results change.
-- `.agents/skills/` + `skills-lock.json`, `.opencode/agents/reviewer.md` —
-  installed agent skills and review subagent config (tooling, not app code).
-  Generated/ignored folders: `dist/`, `node_modules/`, `test-results/`,
-  `playwright-report/`, `blob-report/`; do not edit generated output by hand.
+- `opencode.json` — project OpenCode config (formatter disabled, generated/
+  ignored folders excluded from the file watcher, OpenRouter subagents
+  `reviewer`/`tester`/`docs`/`explore` with permissions and step limits);
+  `prompts/reviewer.txt` — strict `@reviewer` system prompt;
+  `.agents/skills/` + `skills-lock.json`, `.opencode/agents/*.md` — installed
+  agent skills and legacy subagent stubs (tooling, not app code);
+  see the Subagent Delegation Policy above. Generated/ignored
+  folders: `dist/`, `node_modules/`, `test-results/`, `playwright-report/`,
+  `blob-report/`; do not edit generated output by hand.
 
 ## Data and storage conventions
 
@@ -373,13 +378,30 @@ base URL from the same variable.
   Clear Search, and visible Undo have at least 44 px targets (48 px on coarse
   pointers); keep focus-visible outlines.
 
+## Subagent Delegation Policy
+
+- Delegate broad codebase searches and architecture mapping to `@explore`
+  before reading large sets of files directly.
+- Do NOT write test files or run full test suites directly in the main
+  session. Automatically delegate test writing and suite runs to `@tester`
+  after implementing feature or bugfix code.
+- Automatically invoke `@reviewer` before concluding any non-trivial code
+  change, and fix any Critical or High findings it reports.
+- Automatically delegate README or Markdown documentation updates to `@docs`
+  whenever behavior, flags, or APIs change.
+- Run independent subagents (such as `@reviewer` and `@docs`) in parallel when
+  possible.
+
 ## Working rules
 
-- Run `npm test` before saying a change is done.
-- For changes affecting built output or browser behavior, also run
-  `npm run test:e2e` (install Chromium once with `npx playwright install chromium`).
-  For base-path/preview/404 changes, rerun it with `BASE_PATH` set (for example
-  `/project-checklist/`) as well as at the default root.
+- Ensure `npm test` passes before saying a change is done (the primary agent
+  delegates test writing and full-suite runs to `@tester` per the Subagent
+  Delegation Policy).
+- For changes affecting built output or browser behavior, also ensure
+  `npm run test:e2e` passes via `@tester` (install Chromium once with
+  `npx playwright install chromium`). For base-path/preview/404 changes, rerun
+  it with `BASE_PATH` set (for example `/project-checklist/`) as well as at the
+  default root.
 - Do not add a new npm dependency without asking me first.
 - Keep `AGENTS.md`, `README.md`, `plan.md`, `todo.md`, and `changelog.md` in
   sync when behavior, constants, storage keys, commands, scope, or measured

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "formatter": false,
+  "watcher": {
+    "ignore": [
+      "dist/**",
+      "node_modules/**",
+      "test-results/**",
+      "playwright-report/**",
+      "blob-report/**"
+    ]
+  },
+  "agents": {
+    "reviewer": {
+      "description": "MUST BE USED after modifying source code or before finishing a task to audit git diffs for bugs, race conditions, and security flaws",
+      "mode": "subagent",
+      "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "system": "{file:./prompts/reviewer.txt}",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "webfetch", "resource": "*", "effect": "deny" }
+      ]
+    },
+    "tester": {
+      "description": "MUST BE USED whenever source files are created or changed to write unit/integration tests and run the test suite until passing",
+      "mode": "subagent",
+      "model": "openrouter/z-ai/glm-5.3:free",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "edit", "resource": "**/*.test.*", "effect": "allow" },
+        { "action": "edit", "resource": "**/*.spec.*", "effect": "allow" },
+        { "action": "edit", "resource": "*.test.*", "effect": "allow" },
+        { "action": "edit", "resource": "*.spec.*", "effect": "allow" },
+        { "action": "edit", "resource": "tests/**", "effect": "allow" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "npm test*", "effect": "allow" },
+        { "action": "shell", "resource": "npm run test*", "effect": "allow" },
+        { "action": "shell", "resource": "npx vitest*", "effect": "allow" },
+        { "action": "shell", "resource": "npx playwright test*", "effect": "allow" },
+        { "action": "shell", "resource": "pytest*", "effect": "allow" },
+        { "action": "shell", "resource": "go test *", "effect": "allow" },
+        { "action": "shell", "resource": "cargo test*", "effect": "allow" }
+      ]
+    },
+    "docs": {
+      "description": "MUST BE USED when public APIs, CLI flags, or setup steps change to update READMEs and Markdown documentation",
+      "mode": "subagent",
+      "model": "openrouter/z-ai/glm-5.3:free",
+      "steps": 10,
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "edit", "resource": "**/*.md", "effect": "allow" },
+        { "action": "edit", "resource": "*.md", "effect": "allow" },
+        { "action": "edit", "resource": "docs/**", "effect": "allow" },
+        { "action": "shell", "resource": "*", "effect": "deny" }
+      ]
+    },
+    "explore": {
+      "model": "openrouter/nvidia/nemotron-3.5-lightning:free",
+      "steps": 15
+    }
+  }
+}
