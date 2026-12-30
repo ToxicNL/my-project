@@ -244,6 +244,45 @@ Findings:
 - No accessibility/markup regressions were detected by the automated baseline;
   manual screen-reader/device checks remain external.
 
+### OPT-02 result
+
+Opening and cancelling the inline editor now replace only the affected row
+instead of re-rendering the full list. Only one row stays in edit mode when
+switching between tasks. After the change (1,000-task in-page medians):
+
+| Metric | Root `/` | Subpath `/project-checklist/` | Baseline |
+| --- | --- | --- | --- |
+| Open inline edit (median) | 2.4 ms | 2.1 ms | 43.9 / 44.2 ms |
+| Cancel inline edit (median) | 1.5 ms | 1.5 ms | not measured |
+| Filter All render 1,000 rows | 7.4 ms | 7.4 ms | 7.7 / 8.2 ms |
+| Filter Active render 999 rows | 7.9 ms | 7.5 ms | 7.7 / 8.6 ms |
+| Toggle 1 task | 0.4 ms | 0.4 ms | 0.3 ms |
+| Delete 1 task | 1.9 ms | 2.0 ms | 2.1 ms |
+
+The first edit-open iteration was cold (~35 ms); the median uses the warm
+iterations. Render-ready times (106.8 / 121.6 ms) are within run-to-run noise of
+the baseline, and the full Playwright suite passed 31 tests at this commit.
+
+### OPT-03 result
+
+Consolidated the duplicated `.task__edit`/`.task__delete` base styles into a
+shared button rule, grouped their `:focus-visible` rule, and kept hover colors
+separate. No dead selectors remained after the audit.
+
+| Asset (root, exact bytes) | Baseline | After OPT-03 |
+| --- | --- | --- |
+| CSS raw / gzip | 6,520 / 1,919 B | 6,175 / 1,908 B |
+| JS raw / gzip (after OPT-02) | 11,447 / 3,977 B | 11,559 / 4,014 B |
+| Total raw / gzip | 22,233 / 7,558 B | 22,000 / 7,582 B |
+| Subpath total raw / gzip | 22,287 / 7,571 B | 22,054 / 7,595 B |
+
+JS grew slightly from the targeted edit helper; CSS shrank by 345 raw bytes.
+New `e2e/styles.spec.js` (5 tests) verifies contrast ratios, the 44 px desktop
+and 48 px coarse-pointer targets, keyboard focus-visible outlines, and
+reduced-motion behavior. `npm test` passes 75 tests and `npm run test:e2e`
+passes 36 tests; existing preview-hardening specs still confirm CSP-compatible
+assets with immutable `/assets/*` caching.
+
 ## Possible next steps (not scheduled)
 
 All previously unscheduled in-app items — edit in place, filters with a
