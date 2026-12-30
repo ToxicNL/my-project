@@ -422,6 +422,21 @@ body {
   }
 }
 
+@media (max-width: 440px) {
+  .task {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .task__label {
+    flex-basis: 100%;
+  }
+
+  .task__actions {
+    margin-left: auto;
+  }
+}
+
 @media (pointer: coarse) {
   .btn,
   .task__label,
