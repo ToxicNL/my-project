@@ -13,13 +13,13 @@
   default root and with `BASE_PATH=/project-checklist/`; `npm run build`
   succeeds. The live site remains the earlier verified build (HTTP checks and
   48/48 live browser checks on 2026-12-30) until the next push to `main`; the
-  latest local changes (including OPT-08 Phases 0–1) are verified by the test
+  latest local changes (including OPT-08 Phases 0–2) are verified by the test
   suite.
 - **Pending:** manual screen-reader and real-device checks (see `todo.md`).
 - **Related docs:** [README.md](README.md) covers usage and commands;
   [changelog.md](changelog.md) records the optimization baseline and OPT-02..07
-  results plus the OPT-08 baseline; [todo.md](todo.md) tracks remaining manual
-  checks.
+  results plus the OPT-08 baseline and Phase 1–2 results; [todo.md](todo.md)
+  tracks remaining manual checks.
 
 ## What the program does
 
@@ -251,7 +251,7 @@ no account, server, or backend.
 | `.github/workflows/deploy.yml` | GitHub Pages verify-then-deploy workflow with pinned actions, Node 24, and timeouts |
 | `package.json` | Scripts, dev dependencies (Playwright, Vite, Vitest), and Node engines `^22.12.0 || >=24.0.0` |
 | `.gitignore` | Ignores `node_modules/`, `dist/`, local files, and Playwright output |
-| `changelog.md` | Optimization baseline and OPT-02..07 results plus OPT-08 measurements |
+| `changelog.md` | Optimization baseline, OPT-02..07 results, and OPT-08 baseline/Phase 1–2 measurements |
 | `README.md` | User-facing overview, usage, commands, and deployment notes |
 | `todo.md` | Completed backlog record and remaining manual checks |
 | `AGENTS.md` | Repository conventions for future agents |
@@ -299,9 +299,14 @@ In OPT-07, the Field Ledger redesign added a 33.99 KB self-hosted font and
 ~177 ms, narrow search ~2.2 ms, all-match search ~8.2 ms, and first toggle
 ~1.3 ms. OPT-08 Phase 0 re-baselined the current build (assets unchanged, depends
 missing only expected optional platform packages, zero audit findings, 0 CLS);
-full-list filter/search render remained the main 1,000-task cost (9–16 ms), and
-optimization work continues in `changelog.md`. Final asset sizes and test counts
-are recorded there as well.
+full-list filter/search render remained the main 1,000-task cost (9–16 ms).
+Phase 1 shared the search predicate and import parsing and added Vitest
+benchmarks (`npm run test:bench`); Phase 2 added keyed row reuse in
+`renderTasks()`, cutting same-harness 1,000-task medians to 0.7 ms for all-match
+search, 4.1–7.1 ms for filters, 0.8 ms for clearing search, 2.7 ms for undo
+delete, and 4.0 ms for clearing 500 completed tasks, with no visual or behavior
+regression. Final asset sizes, full tables, and test counts are recorded in
+`changelog.md`.
 
 ## Remaining work
 

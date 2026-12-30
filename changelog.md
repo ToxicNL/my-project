@@ -378,3 +378,69 @@ used; no worker/service-worker cache was active.
   within budget. Verification: `npm test` 88/88; `npm run test:e2e` 62/62 at
   root and with `BASE_PATH=/project-checklist/`; `npm run test:bench` 3/3
   benchmark groups pass. No dependency changes.
+
+## OPT-08 — keyed row reuse for list rendering (Phase 2, 2026-12-30)
+
+- `renderTasks()` now reuses cached task rows by task id instead of rebuilding
+  every visible row on each filter/search render. `src/main.js` keeps a
+  `rowCache` Map of `{ row, text, done, editing }`; `getTaskRow(task)` returns
+  the cached `<li>` only when id, text, done, and edit state are unchanged, and
+  builds a new row otherwise. Add, toggle, delete, edit open/save/cancel, import,
+  storage sync, clear completed, and undo keep the cache metadata in sync or
+  drop entries when rows are removed, so aria-labels, editing rows, focus
+  movement, and empty-state counts keep their existing behavior. `renderTasks()`
+  prunes ids no longer in `tasks`, skips DOM work when the list already matches
+  the desired order, clears/replaces in one native operation for empty or small
+  result sets, and otherwise removes only stale rows and inserts/moves only the
+  rows that changed. No HTML, CSS, font, storage, copy, or accessibility changes;
+  `content-visibility: auto` remains on rows.
+- Acceptance gate met: on a fresh root preview with 1,000 seeded tasks
+  (alternating done/active), headless Playwright 1.66.1 / Chromium 161, 1280×800,
+  no throttling, 5 fresh-context iterations per interaction, in-page
+  `performance.now()` around the DOM event dispatch, median (min–max). The
+  original Phase 0 temp script was removed by an earlier Playwright
+  `test-results/` clean, so this gate compares the previous `src/main.js`
+  (HEAD `a3a929f`) and the new `src/main.js` under the same reconstructed script;
+  Phase 0 absolute narrow/no-match values used a different harness and are not
+  comparable to these same-script runs.
+
+  | Interaction (1,000 tasks) | Before | After | Change |
+  | --- | --- | --- | --- |
+  | Filter Active | 11.6 ms (11.1–12.5) | 7.1 ms (6.3–7.3) | −39% |
+  | Filter All | 11.4 ms (11.2–12.9) | 4.1 ms (3.9–5.3) | −64% |
+  | Search `task` (all-match, 1,000 rows) | 10.3 ms (9.6–12.5) | 0.7 ms (0.6–0.8) | −93% |
+  | Search `task 90` (narrow) | 2.1 ms (1.9–2.2) | 2.0 ms (1.9–2.0) | noise |
+  | Search `zzzz` (no match) | 2.0 ms (1.9–2.0) | 2.0 ms (1.8–2.1) | noise |
+  | Search cleared (1,000 rows) | 10.3 ms (9.7–10.3) | 0.8 ms (0.6–1.2) | −92% |
+  | Open inline edit | 3.2 ms (2.7–3.5) | 2.9 ms (2.6–3.3) | noise |
+  | First checkbox toggle | 1.4 ms (1.2–1.6) | 1.2 ms (1.2–1.7) | noise |
+  | Delete first task | 2.0 ms (1.8–2.3) | 2.0 ms (1.8–2.1) | unchanged |
+  | Undo delete | 15.0 ms (14.7–15.9) | 2.7 ms (2.6–2.9) | −82% |
+  | Clear 500 completed | 9.8 ms (9.3–10.6) | 4.0 ms (3.8–4.6) | −59% |
+
+  All-match search is the primary gate (target ≥30% faster or ≤5 ms): 0.7 ms.
+  No interaction regressed beyond run noise; narrow/no-match search kept the
+  same ~2 ms cost in this harness. Measurements are single-machine lab results
+  with run-to-run noise (small samples, no CPU throttling); field CrUX data
+  remains unavailable for this private site.
+- Visual QA (frontend-design review): before/after screenshots captured from a
+  fresh preview at 1280/768/320 px for empty, populated, Active filter, search
+  results, search no-results, open inline editor, blank-add error, and
+  status/undo states; 1280 px keyboard focus on the task input and a row Edit
+  button; 320 px coarse-pointer/mobile populated layout; and 1280 px reduced
+  motion. Field Ledger design reviewed before and after (pine rail, paper work
+  column, Atkinson Hyperlegible Next hierarchy, yellow selected filter, square
+  checkboxes, focus rings, 44/48 px targets, 320 px stacking, copy and empty/
+  error text): visually indistinguishable, no intentional visual diff. 26 of
+  28 PNGs are byte-identical; the two error-state captures differ by 24 pixels
+  with a maximum channel delta of 2 along a control edge (subpixel rendering
+  noise). Screenshots and temporary scripts live under gitignored
+  `test-results/`; final cleanup happens with the Phase 4 audit.
+- Build (root): JS 16,126 / 5,487 B raw/gzip (Phase 1: 15,318 / 5,197; +808 /
+  +290 B); total excl. WOFF2 32,110 / 10,339 B (Phase 1: 31,302 / 10,048), still
+  within the OPT-08 budgets (JS gzip ≤6 KB, total raw ≤70 KB). Verification:
+  `npm test` 88/88; `npm run test:e2e` 62/62 at root and with
+  `BASE_PATH=/project-checklist/` (includes contrast/style/motion, responsive
+  320/768/1280, keyboard focus, editing, filters, search, undo, import/export,
+  storage sync, and preview hardening); `npm run build` succeeds. No dependency
+  changes.

@@ -69,6 +69,7 @@ let undoTimeLeft = UNDO_TIMEOUT_MS;
 let undoStartedAt = 0;
 let statusTimer;
 let undoTimer;
+const rowCache = new Map();
 
 init();
 
@@ -128,7 +129,7 @@ function handleAdd(event) {
   const saved = saveTasks();
 
   if (matchesTask(task, activeFilter, searchQuery)) {
-    list.append(buildTaskElement(task));
+    list.append(getTaskRow(task));
   }
   updateEmptyState();
 
@@ -162,9 +163,17 @@ function handleToggle(event) {
   tasks = updated;
   clearStatus();
 
+  const cached = rowCache.get(task.id);
+  if (cached) {
+    cached.text = updatedTask.text;
+    cached.done = updatedTask.done;
+    cached.editing = false;
+  }
+
   if (!stillVisible) {
     if (hadFocus) focusAdjacentRow(row, ".task__checkbox");
     row.remove();
+    rowCache.delete(task.id);
     updateEmptyState();
   } else {
     row.classList.toggle("task--done", done);
@@ -188,6 +197,7 @@ function handleDelete(event) {
 
   focusAdjacentRow(row, ".task__checkbox");
   row.remove();
+  rowCache.delete(id);
   updateEmptyState();
 
   if (saved) {
@@ -340,13 +350,14 @@ function handleEditSubmit(event) {
   const saved = saveTasks();
 
   if (stillVisible) {
-    const newRow = buildTaskElement(updatedTask);
+    const newRow = getTaskRow(updatedTask);
     row.replaceWith(newRow);
     updateEmptyState();
     newRow.querySelector(".task__edit")?.focus();
   } else {
     focusAdjacentRow(row, ".task__edit");
     row.remove();
+    rowCache.delete(id);
     updateEmptyState();
   }
 
@@ -440,16 +451,82 @@ function clearFieldError(errorEl, field) {
 }
 
 function replaceTaskRow(task) {
-  findRow(task.id)?.replaceWith(buildTaskElement(task));
+  const currentRow = findRow(task.id);
+  if (!currentRow) return;
+  const nextRow = getTaskRow(task);
+  if (currentRow !== nextRow) currentRow.replaceWith(nextRow);
 }
 
 /* ---------- Rendering ---------- */
 
 function renderTasks() {
-  list.replaceChildren(
-    ...filterTasks(tasks, activeFilter, searchQuery).map(buildTaskElement),
-  );
+  const taskIds = new Set(tasks.map((task) => task.id));
+  for (const id of rowCache.keys()) {
+    if (!taskIds.has(id)) rowCache.delete(id);
+  }
+
+  const rows = filterTasks(tasks, activeFilter, searchQuery).map(getTaskRow);
+  const currentCount = list.childElementCount;
+  let sameOrder = currentCount === rows.length;
+  if (sameOrder) {
+    let child = list.firstElementChild;
+    for (const row of rows) {
+      if (child !== row) {
+        sameOrder = false;
+        break;
+      }
+      child = child.nextElementSibling;
+    }
+  }
+
+  if (!sameOrder) {
+    if (rows.length === 0) {
+      list.replaceChildren();
+    } else if (rows.length * 2 < currentCount) {
+      list.replaceChildren(...rows);
+    } else {
+      const desiredRows = new Set(rows);
+      let child = list.firstElementChild;
+      while (child) {
+        const next = child.nextElementSibling;
+        if (!desiredRows.has(child)) child.remove();
+        child = next;
+      }
+
+      let cursor = list.firstElementChild;
+      for (const row of rows) {
+        if (row === cursor) {
+          cursor = cursor.nextElementSibling;
+        } else {
+          list.insertBefore(row, cursor);
+        }
+      }
+    }
+  }
+
   updateEmptyState();
+}
+
+function getTaskRow(task) {
+  const editing = editingId === task.id;
+  const cached = rowCache.get(task.id);
+  if (
+    cached &&
+    cached.text === task.text &&
+    cached.done === task.done &&
+    cached.editing === editing
+  ) {
+    return cached.row;
+  }
+
+  const row = buildTaskElement(task);
+  rowCache.set(task.id, {
+    row,
+    text: task.text,
+    done: task.done,
+    editing,
+  });
+  return row;
 }
 
 function buildTaskElement(task) {

@@ -74,10 +74,14 @@ base URL from the same variable.
   `focusAdjacentRow(row, selector)` scans later siblings then earlier siblings
   (skipping editing rows without the requested control) and falls back to
   `#task-input`. `renderTasks()` renders `filterTasks(tasks, activeFilter,
-  searchQuery)` while keeping the full `tasks` array in memory/storage;
-  `updateEmptyState()` uses the rendered row count and one `getTaskStats(tasks)`
-  pass to set empty text and update the remaining count, Clear Completed button,
-  and progress. `UNDO_TIMEOUT_MS` is 8000 ms; the timer pauses while
+  searchQuery)` while keeping the full `tasks` array in memory/storage, reusing
+  cached row elements by task id through `getTaskRow()` (`rowCache` keyed by
+  id/text/done/edit state) and only creating/removing/inserting rows that
+  changed; add/toggle/delete/edit paths keep cache metadata in sync or drop
+  stale entries. `updateEmptyState()` uses the rendered row count and one
+  `getTaskStats(tasks)` pass to set empty text and update the remaining count,
+  Clear Completed button, and progress. `UNDO_TIMEOUT_MS` is 8000 ms; the timer
+  pauses while
   `.status-row` is hovered or contains focus, resumes on leave/blur, and
   `clearPendingUndo()` moves focus to `#task-input` if focus was inside
   `.status-row`. `showUndoStatus()`/`clearPendingUndo()`/`handleUndo()` manage
@@ -331,8 +335,10 @@ base URL from the same variable.
 
 - Build elements with `document.createElement` and set text via `textContent`
   (task text is user input; do not use `innerHTML`).
-- `renderTasks` replaces the whole list; add/delete patch the DOM incrementally
-  instead. Use shared `focusAdjacentRow(row, selector)` for delete, toggle, and
+- `renderTasks` reconciles the list against cached rows by task id (reusing
+  unchanged rows, replacing changed ones, and inserting/removing only what is
+  needed); add/delete patch the DOM incrementally instead. Use shared
+  `focusAdjacentRow(row, selector)` for delete, toggle, and
   edit leaving the current view: it scans later siblings then earlier siblings
   (skipping editing rows without the requested control) and falls back to
   `#task-input`. Keep Clear Completed's disabled focus fallback intact.
