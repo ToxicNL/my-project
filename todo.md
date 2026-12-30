@@ -5,18 +5,21 @@
 All 20 in-app backlog items are implemented and verified. The three original
 **Possible next steps** (edit in place, filters + remaining count, clear
 completed) are complete, along with search, progress, one-level undo, the
-OPT-06 optimization/audit, and the OPT-07 Field Ledger redesign, Web Interface
-Guidelines fixes, focus/IME/URL updates, and CI/header hardening (see
+OPT-06 optimization/audit, the OPT-07 Field Ledger redesign, and the OPT-08
+optimization (shared parsing/search predicates, Vitest benchmarks, keyed row
+reuse, and Phase 0–4 measurements), Web Interface Guidelines fixes,
+focus/IME/URL updates, and CI/header hardening (see
 [changelog.md](changelog.md)). Accounts, cloud sync, and a backend remain out of
 scope.
 
 The site is live at <https://toxicnl.github.io/my-project/> using the default
 GitHub Pages project URL (no custom domain configured) with Pages source set to
-**GitHub Actions**. Verification on 2026-12-30 passed 86/86 unit tests and 62/62
-Playwright tests (13 specs) at root and `/project-checklist/`. The live
-deployment remains the earlier verified build (48/48 live browser checks and
-HTTP checks on 2026-12-30) until the next push to `main`; the new local changes
-are verified by the test suite and deploy through the verify-gated workflow.
+**GitHub Actions**. Verification on 2026-12-30 passed 88/88 unit tests, 3/3
+benchmark groups (`npm run test:bench`), and 62/62 Playwright tests (13 specs) at
+root and `/project-checklist/`. The live deployment remains the earlier verified
+build (48/48 live browser checks and HTTP checks on 2026-12-30) until the next
+push to `main`; the new local changes are verified by the test suite and deploy
+through the verify-gated workflow.
 
 **Only manual screen-reader and real-device checks remain pending.**
 

@@ -477,3 +477,58 @@ used; no worker/service-worker cache was active.
 - No files changed in Phase 3 beyond changelog/plan documentation; no new
   dependency or asset-budget concern. Preview process and temporary scripts live
   under gitignored `test-results/` and will be removed after the Phase 4 audit.
+
+## OPT-08 — Phase 4 final verification and closeout (2026-12-30)
+
+- Final verification on the shipped code (no code changes after Phase 2; Phases
+  3–4 changed documentation only): `npm test` passed **88/88** tests (3 files);
+  `npm run test:bench -- --reporter=verbose` passed **3/3** benchmark groups
+  (10.08 s) — mean ms: `filterTasks` all 0.0094, active 0.0074, all-match query
+  0.0492, narrow query 0.0559; `matchesTask` ~0.0001; `getTaskStats` 0.0020;
+  `setTaskDone` 0.0109; `updateTaskText` 0.0120; `parseImport` 0.2707;
+  `parseTasks` 0.2819; `parseImport` (JSON string) 0.4349. Node benchmark
+  numbers are noisy and stay informational, not CI gates. `npm run test:e2e`
+  passed **62/62** at the default root and **62/62** with
+  `BASE_PATH=/project-checklist/`.
+- Final lab audit (fresh root preview, headless Playwright 1.66.1 / Chromium
+  161, 1280×800, no throttling, 1,000 seeded tasks): DCL 150.7 ms / load
+  157.2 ms, TTFB 15.9 ms, FCP = LCP 204 ms, CLS **0** with **0** layout shifts;
+  WOFF2 font start 88.6 ms / responseEnd 96.5 ms (7.9 ms, 34,296 B transfer /
+  33,996 B encoded), `document.fonts.status = loaded`; localStorage payload
+  46,287 B, median stringify + setItem 0.1 ms (0.1 / 0.1 ms, samples 0–0.2);
+  toggle 1.5 ms total / 0.4 ms setItem; add at 999 tasks 5.1 ms / 0.3 ms; delete
+  1.4 ms / 0.2 ms; export click 2.3 ms (58,478 B download); 1,000-task import
+  71 ms wall from Playwright. Single-run load timings vary from the Phase 3
+  audit (DCL 117.5 ms, FCP/LCP 172 ms) and are diagnostic only; no regression
+  claim relies on cross-run load timing.
+- Before/after summary and uncertainty: the controlled same-harness Phase 2
+  comparison (1,000 tasks, 5 fresh-context iterations, in-page
+  `performance.now()` around event dispatch) improved filter Active 11.6 → 7.1
+  ms, filter All 11.4 → 4.1 ms, all-match search 10.3 → 0.7 ms, clearing search
+  10.3 → 0.8 ms, undo delete 15.0 → 2.7 ms, and clear 500 completed 9.8 → 4.0
+  ms; narrow/no-match search, opening the editor, toggle, and delete were
+  unchanged within noise. The Phase 0 table used a different harness, so only
+  same-script comparisons support speedup claims. There is no CrUX field data
+  for this private, low-traffic site: results are lab-only, and field
+  verification remains pending if real-user traffic becomes available.
+- Rejected/deferred hypotheses (not adopted because measurements showed no
+  need): row virtualization (`content-visibility: auto` already covers
+  offscreen work), search debounce, Map-based task indexing, save
+  debouncing/deferral (data-loss risk), fallback font metric overrides (0 CLS),
+  and code splitting/CSS inlining (tiny assets, CSP constraints). No visual,
+  behavior, copy, focus, accessibility, storage, or security regression was
+  observed in the E2E or visual QA evidence.
+- Final asset sizes (raw / gzip bytes): root total excluding WOFF2
+  **32,110 / 10,339**; JS 16,126 / 5,487; CSS 9,792 / 2,776; HTML 5,723 /
+  1,757; 404 443 / 273; robots 26 / 46; font 33,996 WOFF2. Subpath
+  (`BASE_PATH=/project-checklist/`) total excluding WOFF2 **32,200 / 10,364**;
+  JS 16,126 / 5,487; CSS 9,810 / 2,787; HTML 5,777 / 1,764; 404 461 / 280; robots
+  26 / 46; font 33,996 WOFF2. All within the OPT-08 budgets (JS gzip ≤6 KB, CSS
+  gzip ≤3 KB, HTML gzip ≤1.9 KB, font ≤36 KB, total raw ≤70 KB).
+- Cleanup: temporary audit scripts, JSON results, import payload, preview logs,
+  and screenshots under gitignored `test-results/` were removed (only
+  Playwright's `.last-run.json` remains); no preview process is left running on
+  port 4174. Dependency check remains clean (only expected optional platform
+  packages unmet, `npm outdated` empty, `npm audit` 0); no dependencies were
+  added. OPT-08 Phases 0–4 are complete; `plan.md`, `todo.md`, `README.md`, and
+  `AGENTS.md` are in sync with the final results.
