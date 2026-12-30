@@ -72,27 +72,7 @@ export function getAddTaskError(rawText, currentCount = 0) {
  * Returns normalized tasks, or null if the data is not a valid checklist.
  */
 export function parseTasks(data) {
-  if (isPlainObject(data) && Object.hasOwn(data, "version") && data.version !== EXPORT_VERSION) {
-    return null;
-  }
-
-  const rawList = getTaskList(data);
-  if (!rawList || rawList.length > MAX_TASKS) return null;
-
-  const parsed = [];
-  for (const item of rawList) {
-    if (!isPlainObject(item) || typeof item.text !== "string") return null;
-
-    const text = truncateText(item.text.trim());
-    if (!text) return null;
-
-    parsed.push({
-      id: makeId(),
-      text,
-      done: item.done === true,
-    });
-  }
-  return parsed;
+  return parseTaskData(data).tasks ?? null;
 }
 
 /**
@@ -101,17 +81,8 @@ export function parseTasks(data) {
  * { ok: false, error: "unsupported-version" | "too-many-tasks" | "invalid" }.
  */
 export function parseImport(data) {
-  if (isPlainObject(data) && Object.hasOwn(data, "version") && data.version !== EXPORT_VERSION) {
-    return { ok: false, error: "unsupported-version" };
-  }
-
-  const rawList = getTaskList(data);
-  if (rawList && rawList.length > MAX_TASKS) {
-    return { ok: false, error: "too-many-tasks" };
-  }
-
-  const tasks = parseTasks(data);
-  return tasks ? { ok: true, tasks } : { ok: false, error: "invalid" };
+  const result = parseTaskData(data);
+  return result.tasks ? { ok: true, tasks: result.tasks } : { ok: false, error: result.error };
 }
 
 export function getTaskStats(tasks) {
@@ -140,20 +111,13 @@ export function removeCompleted(tasks) {
  * The query is trimmed and matched case-insensitively against task text.
  */
 export function matchesTask(task, filter = "all", query = "") {
-  if (!task || typeof task.text !== "string") return false;
-  if (filter === "active" && task.done) return false;
-  if (filter === "done" && !task.done) return false;
-  if (filter !== "all" && filter !== "active" && filter !== "done") return false;
-
-  const needle = normalizeQuery(query);
-  if (!needle) return true;
-  return task.text.toLowerCase().includes(needle);
+  return taskMatches(task, filter, normalizeQuery(query));
 }
 
 export function filterTasks(tasks, filter = "all", query = "") {
-  if (!Array.isArray(tasks)) return [];
-  if (filter !== "all" && filter !== "active" && filter !== "done") return [];
-  return tasks.filter((task) => matchesTask(task, filter, query));
+  if (!Array.isArray(tasks) || !isValidFilter(filter)) return [];
+  const needle = normalizeQuery(query);
+  return tasks.filter((task) => taskMatches(task, filter, needle));
 }
 
 export function buildExportPayload(tasks, now = new Date()) {
@@ -162,6 +126,45 @@ export function buildExportPayload(tasks, now = new Date()) {
     exportedAt: now.toISOString(),
     tasks: tasks.map(({ text, done }) => ({ text, done })),
   };
+}
+
+function parseTaskData(data) {
+  if (isPlainObject(data) && Object.hasOwn(data, "version") && data.version !== EXPORT_VERSION) {
+    return { error: "unsupported-version" };
+  }
+
+  const rawList = getTaskList(data);
+  if (!rawList) return { error: "invalid" };
+  if (rawList.length > MAX_TASKS) return { error: "too-many-tasks" };
+
+  const parsed = [];
+  for (const item of rawList) {
+    if (!isPlainObject(item) || typeof item.text !== "string") {
+      return { error: "invalid" };
+    }
+
+    const text = truncateText(item.text.trim());
+    if (!text) return { error: "invalid" };
+
+    parsed.push({
+      id: makeId(),
+      text,
+      done: item.done === true,
+    });
+  }
+  return { tasks: parsed };
+}
+
+function isValidFilter(filter) {
+  return filter === "all" || filter === "active" || filter === "done";
+}
+
+function taskMatches(task, filter, needle) {
+  if (!task || typeof task.text !== "string" || !isValidFilter(filter)) return false;
+  if (filter === "active" && task.done) return false;
+  if (filter === "done" && !task.done) return false;
+  if (!needle) return true;
+  return task.text.toLowerCase().includes(needle);
 }
 
 function normalizeQuery(query) {

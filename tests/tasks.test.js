@@ -333,6 +333,32 @@ describe("parseImport", () => {
     expect(parseImport({ tasks: "nope" })).toEqual({ ok: false, error: "invalid" });
     expect(parseImport([{ text: "" }])).toEqual({ ok: false, error: "invalid" });
   });
+
+  it("keeps version/list/item error precedence and normalizes like parseTasks", () => {
+    expect(parseImport({ version: 2, tasks: "nope" })).toEqual({
+      ok: false,
+      error: "unsupported-version",
+    });
+    expect(
+      parseImport({ version: EXPORT_VERSION, tasks: [...makeTasks(MAX_TASKS + 1), { text: "" }] }),
+    ).toEqual({ ok: false, error: "too-many-tasks" });
+    expect(
+      parseImport({
+        version: EXPORT_VERSION,
+        tasks: [{ text: "Fine", done: true }, { text: "   " }],
+      }),
+    ).toEqual({ ok: false, error: "invalid" });
+    expect(parseImport({ version: EXPORT_VERSION, tasks: "nope" })).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    expect(parseImport([])).toEqual({ ok: true, tasks: [] });
+    expect(parseImport({ tasks: [] })).toEqual({ ok: true, tasks: [] });
+    expect(parseImport([{ text: "  Trim me  ", done: "true" }])).toEqual({
+      ok: true,
+      tasks: [{ id: expect.any(String), text: "Trim me", done: false }],
+    });
+  });
 });
 
 describe("removeCompleted", () => {
@@ -445,6 +471,32 @@ describe("filterTasks", () => {
     expect(filterTasks(mixed, "all", "missing")).toEqual([]);
     expect(filterTasks(mixed, "all")).toEqual(mixed);
     expect(mixed).toEqual(snapshot);
+  });
+
+  it("matches the exported single-row predicate for every filter and query shape", () => {
+    const mixed = [
+      { id: "1", text: "Write release notes", done: false },
+      { id: "2", text: "Buy milk", done: false },
+      { id: "3", text: "Read RELEASE plan", done: true },
+      { id: "4", text: "Release order", done: true },
+      null,
+      { id: "5", text: 42, done: false },
+    ];
+    const queries = ["", "   ", "RELEASE", "  release notes ", "missing", null, undefined, 42];
+
+    for (const filter of ["all", "active", "done", "someday"]) {
+      for (const query of queries) {
+        expect(filterTasks(mixed, filter, query)).toEqual(
+          mixed.filter((task) => matchesTask(task, filter, query)),
+        );
+      }
+    }
+    expect(filterTasks(mixed)).toEqual(
+      mixed.filter((task) => matchesTask(task)),
+    );
+    expect(filterTasks(mixed, "all", null)).toEqual(
+      mixed.filter((task) => matchesTask(task, "all", null)),
+    );
   });
 });
 

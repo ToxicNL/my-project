@@ -60,13 +60,20 @@ To run tests in watch mode while developing:
 npm run test:watch
 ```
 
+Optional micro-benchmarks for the pure task helpers (1,000-task fixtures) live in
+`tests/tasks.bench.js` and run separately from the unit suite:
+
+```bash
+npm run test:bench -- --reporter=verbose
+```
+
 Browser flows are covered by Playwright tests in `e2e/` using Chromium. Install the browser once per machine:
 
 ```bash
 npx playwright install chromium
 ```
 
-Then run the suite; it builds a fresh `dist/` and serves it on port 4174. The current suite has 86 unit tests and 62 Chromium E2E tests across 13 specs (run at the default root and with the subpath setting below):
+Then run the suite; it builds a fresh `dist/` and serves it on port 4174. The current suite has 88 unit tests and 62 Chromium E2E tests across 13 specs (run at the default root and with the subpath setting below):
 
 ```bash
 npm run test:e2e
@@ -135,6 +142,7 @@ There is also no lint or typecheck command configured.
 | `src/style.css` | Field Ledger stylesheet with custom font, contrast tokens, two-column rail/work layout, custom checkbox, search/progress/editor/filter/count/undo styles, touch/overscroll, and reduced-motion support |
 | `src/assets/fonts/` | Self-hosted Atkinson Hyperlegible Next latin WOFF2 and OFL license |
 | `tests/tasks.test.js` | Unit tests for task rules, helpers, and import validation |
+| `tests/tasks.bench.js` | Optional Vitest/Tinybench micro-benchmarks for task helpers on 1,000 tasks |
 | `tests/storage.test.js` | Unit tests for storage load/save/backup |
 | `tests/preview-hardening.test.js` | Unit tests for base paths, CSP/header/preview helpers, and private indexing files |
 | `e2e/` | 13 Playwright specs for keyboard, editing, counts, clearing, filters, search/progress/undo, regressions, persistence, import/export, preview hardening, styles, responsive UX, and deployment files |
@@ -145,4 +153,4 @@ There is also no lint or typecheck command configured.
 | `vite.config.js` | Sets `base` from `BASE_PATH`, registers preview hardening, scopes Vitest |
 | `.github/workflows/deploy.yml` | GitHub Pages verify-then-deploy workflow with pinned actions and Node 24 |
 | `package.json` | Scripts, dev dependencies (Playwright, Vite, Vitest), and Node engines |
-| `changelog.md` | Optimization baseline and OPT-02..07 results |
+| `changelog.md` | Optimization baseline and OPT-02..08 results |

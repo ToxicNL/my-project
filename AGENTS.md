@@ -12,6 +12,9 @@ framework, no TypeScript, no linter/formatter configured.
 - `npm run preview` — serve the built `dist/`
 - `npm test` — run the Vitest unit suite once
 - `npm run test:watch` — run Vitest in watch mode
+- `npm run test:bench` — run the standalone Vitest benchmark suite
+  (`tests/tasks.bench.js`); add `-- --reporter=verbose` to print tables; not
+  part of `npm test` or CI
 - `npm run test:e2e` — build and run the Chromium Playwright suite against a
   fresh preview on port 4174
 
@@ -134,7 +137,9 @@ base URL from the same variable.
   (`storage.test.js`), and `preview-hardening.js` (`preview-hardening.test.js`).
   They run in the Node environment (storage tests use fake storage). Vitest is
   scoped to `tests/**/*.test.js` in `vite.config.js` so the Playwright specs in
-  `e2e/` are not collected by `npm test`. The suite currently has 86 tests.
+  `e2e/` are not collected by `npm test`; `tests/tasks.bench.js` is scoped to
+  `test.benchmark.include` and runs only via `npm run test:bench`. The unit
+  suite currently has 88 tests.
 - `e2e/` — 13 Playwright specs (62 tests) for keyboard flows, editing, counts,
   clearing, filters, search/progress/undo, regressions (focus/IME/URL/field
   errors/undo pause/storage failures), persistence/tab sync, import/export,
@@ -152,8 +157,9 @@ base URL from the same variable.
 - `public/404.html` — static 404 body, used by preview and static hosts; its
   home link uses the `__BASE_PATH__` placeholder, replaced at build/preview.
 - `vite.config.js` — Vite config: `base` from
-  `normalizeBasePath(process.env.BASE_PATH)`, the preview hardening plugin, and
-  `test.include: ["tests/**/*.test.js"]`.
+  `normalizeBasePath(process.env.BASE_PATH)`, the preview hardening plugin,
+  `test.include: ["tests/**/*.test.js"]`, and
+  `test.benchmark.include: ["tests/**/*.bench.js"]`.
 - `preview-hardening.js` — shared base/CSP/header/preview helpers and
   `previewHardeningPlugin()`. Build injects the CSP meta into `index.html` and
   rewrites the `404.html` base placeholder; preview handles base redirects/

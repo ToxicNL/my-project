@@ -335,3 +335,46 @@ used; no worker/service-worker cache was active.
   ≤ 1.9 KB, font ≤ 36 KB, total excluding WOFF2 ≤ 70 KB raw; interaction medians
   must not regress beyond noise, with Phase 2 targeting full-list
   filter/search render cost.
+
+## OPT-08 — pure helper cleanup and Vitest benchmarks (Phase 1, 2026-12-30)
+
+- `filterTasks` now normalizes the search needle once per call and shares an
+  internal `taskMatches` predicate with `matchesTask` (single-row behavior and
+  all invalid-input/blank-query semantics unchanged). `parseTasks` and
+  `parseImport` now share one `parseTaskData` traversal so import does not parse
+  or validate the list twice; error precedence stays unsupported-version →
+  too-many-tasks → invalid, and plain arrays without `version` remain accepted.
+- Added equivalence/regression coverage in `tests/tasks.test.js` for every
+  filter × query shape (including non-string/blank/unknown filters and malformed
+  rows) and for import error precedence/normalization. Unit suite: **88/88**
+  tests (3 files).
+- Added `tests/tasks.bench.js` (Vitest v5 `test(..., { bench })` fixture,
+  Tinybench via `bench.compare`: 1,000 tasks, 100 iterations / 500 ms per case)
+  and configured `test.benchmark.include: ["tests/**/*.bench.js"]`. New command
+  `npm run test:bench`; use `npm run test:bench -- --reporter=verbose` to print
+  the comparison tables locally. Benchmarks are excluded from `npm test` and CI.
+  Measured on Node 26.12.1 (mean ms per op; before → after, two runs):
+
+  | Benchmark | Before | After |
+  | --- | --- | --- |
+  | `filterTasks` all, no query | 0.0185 | 0.0085 ms |
+  | `filterTasks` active, no query | 0.0162 | 0.0073 ms |
+  | `filterTasks` narrow query (`"  TASK 999 "`) | 0.0875 | 0.0581 ms |
+  | `filterTasks` all-match query (`"task"`) | 0.0667 | 0.0491 ms |
+  | `matchesTask` single row | 0.0001 | 0.0001 ms |
+  | `setTaskDone` / `updateTaskText` | 0.0103 / 0.0111 | 0.0104 / 0.0108 ms |
+  | `getTaskStats` | 0.0020 | 0.0020 ms |
+  | `parseTasks` / `parseImport` | 0.2749 / 0.2633 | 0.3213 / 0.2763 ms |
+  | `parseImport` including `JSON.parse` | 0.4235 | 0.4450 ms |
+
+  `filterTasks` improved ~2.2× for unfiltered lists and ~1.3–1.5× for searched
+  lists (removing per-row query normalization). Parse timings are dominated by
+  generating 1,000 UUIDs; the removed duplicate traversal is structurally gone
+  but below benchmark noise, so no speedup is claimed there. The benchmark run
+  has run-to-run noise (one case showed ±6–7% RME); repeated-run medians stayed
+  in the same range.
+- Build (root): JS 15,318 / 5,197 B raw/gzip (baseline 15,287 / 5,177); total
+  excl. WOFF2 31,302 / 10,048 B (baseline 31,271 / 10,026), +31 / +22 B, well
+  within budget. Verification: `npm test` 88/88; `npm run test:e2e` 62/62 at
+  root and with `BASE_PATH=/project-checklist/`; `npm run test:bench` 3/3
+  benchmark groups pass. No dependency changes.

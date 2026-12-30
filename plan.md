@@ -7,13 +7,14 @@
 - **Implementation:** all planned in-app features (including search, progress,
   and one-level undo), UI/accessibility work, and optimization are complete. No
   additional in-app features are scheduled.
-- **Verification:** `npm test` passes 86/86 unit tests (3 files);
+- **Verification:** `npm test` passes 88/88 unit tests (3 files);
+  `npm run test:bench` runs 3 benchmark groups (verbose reporter prints tables);
   `npm run test:e2e` passes 62/62 Playwright Chromium tests (13 specs) at the
   default root and with `BASE_PATH=/project-checklist/`; `npm run build`
   succeeds. The live site remains the earlier verified build (HTTP checks and
   48/48 live browser checks on 2026-12-30) until the next push to `main`; the
-  new local Field Ledger design, accessibility fixes, and OPT-07 changes are
-  verified by the test suite.
+  latest local changes (including OPT-08 Phases 0–1) are verified by the test
+  suite.
 - **Pending:** manual screen-reader and real-device checks (see `todo.md`).
 - **Related docs:** [README.md](README.md) covers usage and commands;
   [changelog.md](changelog.md) records the optimization baseline and OPT-02..07
@@ -240,6 +241,7 @@ no account, server, or backend.
 | `tests/tasks.test.js` | Unit tests for task rules, helper functions, add validation, and import validation |
 | `tests/storage.test.js` | Unit tests for storage load/save/backup behavior |
 | `tests/preview-hardening.test.js` | Unit tests for base paths, CSP/security-header/preview helpers, and private indexing files |
+| `tests/tasks.bench.js` | Optional Vitest/Tinybench micro-benchmarks for task helpers on 1,000 tasks |
 | `e2e/` | 13 Playwright specs covering keyboard, editing, counts, clearing, filters, search/progress/undo, regressions, persistence, import/export, preview hardening, styles, responsive UX, and deployment files |
 | `playwright.config.js` | Chromium E2E config; builds fresh preview on port 4174 with optional `BASE_PATH` |
 | `public/robots.txt` | Copied to the build root; private indexing (`Disallow: /`) |
@@ -274,6 +276,7 @@ Other commands:
 | `npm run preview` | Serve the built `dist/` locally (honors `BASE_PATH`) |
 | `npm test` | Run the Vitest suite once |
 | `npm run test:watch` | Run Vitest in watch mode |
+| `npm run test:bench` | Run the standalone Vitest benchmark suite (`-- --reporter=verbose` to print tables) |
 | `npm run test:e2e` | Build and run the Chromium Playwright suite against preview on port 4174 (honors `BASE_PATH`) |
 
 Install the Playwright browser once per machine with

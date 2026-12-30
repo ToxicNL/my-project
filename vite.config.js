@@ -6,5 +6,8 @@ export default defineConfig({
   plugins: [previewHardeningPlugin()],
   test: {
     include: ["tests/**/*.test.js"],
+    benchmark: {
+      include: ["tests/**/*.bench.js"],
+    },
   },
 });
