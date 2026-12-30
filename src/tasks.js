@@ -96,6 +96,11 @@ export function countRemaining(tasks) {
   return tasks.filter((task) => !task.done).length;
 }
 
+export function removeCompleted(tasks) {
+  if (!Array.isArray(tasks)) return [];
+  return tasks.filter((task) => !task.done);
+}
+
 export function buildExportPayload(tasks, now = new Date()) {
   return {
     version: EXPORT_VERSION,

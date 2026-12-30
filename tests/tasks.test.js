@@ -9,6 +9,7 @@ import {
   getAddTaskError,
   parseImport,
   parseTasks,
+  removeCompleted,
   updateTaskText,
 } from "../src/tasks.js";
 
@@ -263,6 +264,42 @@ describe("parseImport", () => {
     expect(parseImport(null)).toEqual({ ok: false, error: "invalid" });
     expect(parseImport({ tasks: "nope" })).toEqual({ ok: false, error: "invalid" });
     expect(parseImport([{ text: "" }])).toEqual({ ok: false, error: "invalid" });
+  });
+});
+
+describe("removeCompleted", () => {
+  it("returns an empty array for non-arrays and empty lists", () => {
+    expect(removeCompleted(null)).toEqual([]);
+    expect(removeCompleted("tasks")).toEqual([]);
+    expect(removeCompleted([])).toEqual([]);
+  });
+
+  it("keeps incomplete tasks in order without mutating the input", () => {
+    const tasks = [
+      { id: "1", text: "Done", done: true },
+      { id: "2", text: "Open", done: false },
+      { id: "3", text: "Also done", done: true },
+      { id: "4", text: "Still open", done: false },
+    ];
+    const snapshot = structuredClone(tasks);
+
+    const result = removeCompleted(tasks);
+
+    expect(result).toEqual([
+      { id: "2", text: "Open", done: false },
+      { id: "4", text: "Still open", done: false },
+    ]);
+    expect(result).not.toBe(tasks);
+    expect(tasks).toEqual(snapshot);
+  });
+
+  it("returns a new copy when none are completed and an empty list when all are completed", () => {
+    const open = [{ id: "1", text: "Open", done: false }];
+    const done = [{ id: "1", text: "Done", done: true }];
+
+    expect(removeCompleted(open)).toEqual(open);
+    expect(removeCompleted(open)).not.toBe(open);
+    expect(removeCompleted(done)).toEqual([]);
   });
 });
 
