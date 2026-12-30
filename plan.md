@@ -13,12 +13,12 @@
   default root and with `BASE_PATH=/project-checklist/`; `npm run build`
   succeeds. The live site remains the earlier verified build (HTTP checks and
   48/48 live browser checks on 2026-12-30) until the next push to `main`; the
-  latest local changes (including OPT-08 Phases 0–2) are verified by the test
+  latest local changes (including OPT-08 Phases 0–3) are verified by the test
   suite.
 - **Pending:** manual screen-reader and real-device checks (see `todo.md`).
 - **Related docs:** [README.md](README.md) covers usage and commands;
   [changelog.md](changelog.md) records the optimization baseline and OPT-02..07
-  results plus the OPT-08 baseline and Phase 1–2 results; [todo.md](todo.md)
+  results plus the OPT-08 baseline and Phase 1–3 results; [todo.md](todo.md)
   tracks remaining manual checks.
 
 ## What the program does
@@ -251,7 +251,7 @@ no account, server, or backend.
 | `.github/workflows/deploy.yml` | GitHub Pages verify-then-deploy workflow with pinned actions, Node 24, and timeouts |
 | `package.json` | Scripts, dev dependencies (Playwright, Vite, Vitest), and Node engines `^22.12.0 || >=24.0.0` |
 | `.gitignore` | Ignores `node_modules/`, `dist/`, local files, and Playwright output |
-| `changelog.md` | Optimization baseline, OPT-02..07 results, and OPT-08 baseline/Phase 1–2 measurements |
+| `changelog.md` | Optimization baseline, OPT-02..07 results, and OPT-08 baseline/Phase 1–3 measurements |
 | `README.md` | User-facing overview, usage, commands, and deployment notes |
 | `todo.md` | Completed backlog record and remaining manual checks |
 | `AGENTS.md` | Repository conventions for future agents |
@@ -305,7 +305,10 @@ benchmarks (`npm run test:bench`); Phase 2 added keyed row reuse in
 `renderTasks()`, cutting same-harness 1,000-task medians to 0.7 ms for all-match
 search, 4.1–7.1 ms for filters, 0.8 ms for clearing search, 2.7 ms for undo
 delete, and 4.0 ms for clearing 500 completed tasks, with no visual or behavior
-regression. Final asset sizes, full tables, and test counts are recorded in
+regression. Phase 3 measured zero CLS/layout shifts and a loaded preloaded font
+with no fallback-metric change needed, localStorage save at 0.2 ms median (46 KB
+payload, no debounce added), and export click 1.9 ms / 1,000-task import 72 ms
+wall. Final asset sizes, full tables, and test counts are recorded in
 `changelog.md`.
 
 ## Remaining work

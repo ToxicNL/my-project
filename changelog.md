@@ -444,3 +444,36 @@ used; no worker/service-worker cache was active.
   320/768/1280, keyboard focus, editing, filters, search, undo, import/export,
   storage sync, and preview hardening); `npm run build` succeeds. No dependency
   changes.
+
+## OPT-08 — Phase 3 measurements, no code change (2026-12-30)
+
+- Font/CLS check: fresh root preview, headless Playwright 1.66.1 / Chromium 161,
+  1280×800, no throttling, 1,000 seeded tasks. Navigation DCL 117.5 ms / load
+  123.2 ms, TTFB 7.9 ms, FCP = LCP 172 ms, CLS **0** with **0** `layout-shift`
+  entries. The WOFF2 font request started at 62.9 ms and finished at 70.1 ms
+  (7.2 ms, 34,296 B transfer / 33,996 B encoded), `document.fonts.status` was
+  `loaded` and `document.fonts.check('16px "Atkinson Hyperlegible Next"')` was
+  true. No font-swap or layout shift was measurable, so no fallback
+  `size-adjust`/ascent/descent overrides were added and `font-display: swap` +
+  the existing preload stay unchanged. (These load timings are a single local
+  run and differ from the Phase 0 table; they are not used for a regression
+  claim.)
+- localStorage save cost at 1,000 tasks: serialized task JSON is 46,287 B;
+  median `JSON.stringify` + `localStorage.setItem` over 10 in-page iterations
+  was 0.2 ms (stringify 0.1 ms, setItem 0.1 ms; samples 0–0.3 ms). Intercepting
+  `Storage.prototype.setItem` during real actions gave setItem 0.5 ms inside a
+  1.5 ms first toggle, 0.2 ms inside a 2.5 ms add (measured at 999 tasks, since
+  1,000 is the cap), and 0.1 ms inside a 1.4 ms delete. Save cost is a small
+  fraction of each interaction, so no debounce/delay/async save was introduced
+  (avoids data-loss risk).
+- Import/export 1,000-task re-check after the Phase 1 parse refactor: export
+  button click (payload build + Blob/download link) took 1.9 ms and produced a
+  58,478 B JSON download; importing a 1,000-task export through the file input
+  with confirmation took 72 ms wall from Playwright (includes protocol overhead,
+  file read, confirm, parse, storage save, and full list render) and showed the
+  expected `Imported 1000 tasks. Undo available.` status. Node benchmark from
+  Phase 1 remains `parseImport` ~0.28 ms for 1,000 tasks; no import/export code
+  change needed.
+- No files changed in Phase 3 beyond changelog/plan documentation; no new
+  dependency or asset-budget concern. Preview process and temporary scripts live
+  under gitignored `test-results/` and will be removed after the Phase 4 audit.
