@@ -1,8 +1,9 @@
 # AGENTS.md
 
-Small vanilla-JS + Vite single-page app ("Project Checklist"): add/check/delete
-tasks persisted in `localStorage`, with JSON export/import. No framework, no
-TypeScript, no linter/formatter configured.
+Small vanilla-JS + Vite single-page app ("Project Checklist"): add/check/delete/edit
+tasks with filters, a remaining count, and clear-completed persisted in
+`localStorage`, with JSON export/import. No framework, no TypeScript, no
+linter/formatter configured.
 
 ## Commands
 
@@ -26,43 +27,63 @@ base URL from the same variable.
 ## Layout and wiring
 
 - `index.html` — static markup with all element IDs (`#task-form`, `#task-input`,
-  `#task-list`, `#empty-state`, `#export-btn`, `#import-btn`, `#import-input`,
+  `#task-list`, `#empty-state`, `#remaining-count`, `#task-filters`,
+  `#export-btn`, `#import-btn`, `#clear-completed-btn`, `#import-input`,
   `#status`). `#task-input` has `maxlength` matching `MAX_TASK_LENGTH`; update
   both together. The head includes static private-indexing/referrer meta
   (`robots: noindex`, `referrer: strict-origin-when-cross-origin`) and gets a
-  build-injected CSP meta; there is intentionally no canonical link. Entry
-  script is `<script type="module" src="/src/main.js">`.
-- `src/main.js` — DOM wiring, rendering, events, status messages, storage-event
-  sync, and the `saveTasks()`/`reportLoadIssue()` UI wrappers. Queries DOM
-  elements once at top level by ID, so renaming/removing an ID in `index.html`
-  requires a matching update here. Task-row classes (`.task`, `.task__checkbox`,
-  `.task__delete`) are created in JS; keep them stable with `style.css` and
-  event delegation.
+  build-injected CSP meta; there is intentionally no canonical link. Filter
+  controls are native buttons with `data-filter="all|active|done"` and
+  `aria-pressed` inside a labelled group. Entry script is
+  `<script type="module" src="/src/main.js"></script>`.
+- `src/main.js` — DOM wiring, rendering, editing, filters, counts, events, status
+  messages, storage-event sync, and the `saveTasks()`/`reportLoadIssue()` UI
+  wrappers. Queries DOM elements once at top level by ID, so renaming/removing
+  an ID in `index.html` requires a matching update here. Task-row and editor
+  classes (`.task`, `.task__checkbox`, `.task__delete`, `.task__edit`,
+  `.task__actions`, `.task__editor`, `.task__editor-input`, `.task__save`,
+  `.task__cancel`, `.task--editing`) are created in JS; keep them stable with
+  `style.css` and event delegation. State includes `editingId` and a derived
+  `activeFilter` (default `"all"`, not persisted; resets on reload). Event
+  delegation handles row clicks, editor submit/input/keydown, and toggle/delete
+  changes. `renderTasks()` renders `filterTasks(tasks, activeFilter)` while
+  keeping the full `tasks` array in memory/storage; `updateEmptyState()` sets
+  filter-aware empty text and updates the remaining count and Clear completed
+  button.
 - `src/tasks.js` — pure task rules: `MAX_TASK_LENGTH`, `MAX_IMPORT_BYTES`,
   `MAX_TASKS`, `EXPORT_VERSION` (values defined here are the source of truth),
-  `createTask`, `getAddTaskError`, `parseTasks`, `parseImport`, and
-  `buildExportPayload`. No DOM or storage access.
+  `createTask`, `getAddTaskError`, `updateTaskText`, `filterTasks`,
+  `countRemaining`, `removeCompleted`, `parseTasks`, `parseImport`, and
+  `buildExportPayload`. No DOM or storage access. Helpers are immutable:
+  `updateTaskText` preserves `id`/`done` and rejects blank text/unknown ids;
+  `filterTasks` handles `all`/`active`/`done`; `countRemaining` counts all
+  incomplete tasks; `removeCompleted` keeps incomplete tasks.
 - `src/storage.js` — `loadTasks(storage)`, `saveTasks(storage, tasks)` (imported
   as `writeTasks` in `main.js`), `backupUnreadableData(storage, raw)`, and
   `parseStoredTasks(raw)`. Storage is injected so the module stays testable.
   `STORAGE_KEY` and `BACKUP_KEY` live here. `main.js` also has a local
   `saveTasks()` wrapper that returns a boolean and reports write failures.
 - `src/style.css` — single stylesheet imported by `main.js`. BEM-ish classes
-  (`task__checkbox`, `task--done`) and CSS variables in `:root`. JS event
-  delegation matches `.task__checkbox` and `.task__delete` via `closest()`, and
-  rows are found via `.task` + `row.dataset.id`; keep those class names stable.
-  The task input and `.btn` controls use `--control-border`/
-  `--control-border-hover` (≥3:1 contrast); `.btn--primary` overrides with the
-  accent border. Lighter `--border` is for decorative borders only. Respects
-  `prefers-reduced-motion`.
+  (`task__checkbox`, `task--done`, `task__edit`, `task__editor`,
+  `task__editor-input`, `task__actions`, `task--editing`, `task-filters`,
+  `task-filters__btn`, `task-summary`) and CSS variables in `:root`. JS event
+  delegation matches `.task__checkbox`, `.task__delete`, `.task__edit`, and
+  `.task__cancel` via `closest()`, and rows are found via `.task` +
+  `row.dataset.id`; keep those class names stable. The task input, `.btn`
+  controls, filter buttons, and inline editor use `--control-border`/
+  `--control-border-hover` (≥3:1 contrast); `.btn--primary` and selected filters
+  use accent styling. Lighter `--border` is decorative only. `.task__editor-input`
+  uses danger styles for `[aria-invalid="true"]`; `.btn:disabled` stays readable
+  without opacity dimming. Respects `prefers-reduced-motion`.
 - `tests/` — Vitest unit tests for `tasks.js` (`tasks.test.js`), `storage.js`
   (`storage.test.js`), and `preview-hardening.js` (`preview-hardening.test.js`).
   They run in the Node environment (storage tests use fake storage). Vitest is
   scoped to `tests/**/*.test.js` in `vite.config.js` so the Playwright specs in
-  `e2e/` are not collected by `npm test`.
-- `e2e/` — Playwright browser tests for keyboard flows, validation,
-  persistence/tab sync, import/export, preview hardening, and built deployment
-  files. They run against a freshly built preview via `npm run test:e2e`.
+  `e2e/` are not collected by `npm test`. The suite currently has 75 tests.
+- `e2e/` — Playwright browser tests for keyboard flows, editing, counts,
+  clearing, filters, persistence/tab sync, import/export, preview hardening, and
+  built deployment files (9 specs, 30 tests). They run against a freshly built
+  preview via `npm run test:e2e`.
 - `playwright.config.js` — Chromium only, `testDir: "e2e"`, and a webServer that
   builds and serves `vite preview` on `127.0.0.1:4174` with
   `reuseExistingServer: false` and `--strictPort --bypass-lock` (the Vite 8
@@ -126,25 +147,52 @@ base URL from the same variable.
 - Import: files over `MAX_IMPORT_BYTES` are rejected before reading. Valid
   imports replace all tasks after `window.confirm`, then save and re-render. If
   the storage write fails, the tasks stay in memory, but the UI must show a
-  persistent error rather than the success message.
+  persistent error rather than the success message. Importing resets
+  `editingId`; the active filter still determines which imported rows are
+  visible.
 - `loadTasks(storage)` returns `{ tasks, issue, raw }` where `issue` is `null`,
   `"unreadable"`, or `"unavailable"`. `saveTasks(storage, tasks)` in
   `src/storage.js` returns a boolean; the local `saveTasks()` wrapper in
   `main.js` surfaces write failures via `showStatus(..., "error")`.
 - A `storage` event keeps other tabs in sync: valid new data or a cleared key
   replaces and re-renders tasks; unreadable external data shows an error and
-  keeps the current list.
+  keeps the current list. Both external branches reset `editingId`; the active
+  filter still controls the rendered subset.
 - Mutations follow: update `tasks` array immutably → `saveTasks()` → update DOM
   (`append`/`remove`/`renderTasks`) → `updateEmptyState()`. Call `clearStatus()`
   before mutations that replace or remove state (for example toggle, delete,
-  import) so stale auto-clear timers don't erase a later message. Storage
+  import, clear) so stale auto-clear timers don't erase a later message. Storage
   failures are surfaced via `showStatus(..., "error")`; non-error statuses
   auto-clear after `STATUS_TIMEOUT_MS`, while errors persist until cleared.
-  Successful add/delete actions show a concise success status, but a storage
-  failure must never be overwritten by it.
+  Successful actions show concise success statuses (`Task added.`,
+  `Task updated.`, `Task deleted.`, `Cleared N completed task(s).`), but a
+  storage failure must never be overwritten by one.
 - Added tasks must respect `MAX_TASKS` before mutating state; `getAddTaskError`
   checks blank input (`"empty"`) before the cap (`"limit"`). Empty submissions
   show `EMPTY_TASK_MESSAGE` and mark the input `aria-invalid`; editing clears it.
+- Edit in place: `updateTaskText(tasks, id, rawText)` returns a new array or
+  `null` for blank/unknown input. Blank edit submissions show
+  `EMPTY_EDIT_MESSAGE`, set `aria-invalid`, and keep the editor open; typing
+  clears the error state. Enter saves, Escape cancels, Save/Cancel restore focus
+  to the row's Edit button. An editing row omits its checkbox, Delete, and Edit
+  controls. Only show `"Task updated."` when `saveTasks()` succeeds; storage
+  errors win. `editingId` is reset on filter changes, import, storage sync, and
+  clear.
+- Filters/count/clear: `activeFilter` is derived UI state (`"all"` default, not
+  persisted), and `renderTasks()` shows `filterTasks(tasks, activeFilter)` while
+  `tasks` and storage remain complete. Empty-state text is: no tasks → `No tasks
+  yet. Add your first one above.`; empty Active view → `No active tasks.
+  Everything is done.`; empty Done view → `No completed tasks yet.`; fallback
+  `No tasks match this filter.`. Adding under the Done filter still saves the
+  active task but does not append a hidden row. Toggling a row so it leaves the
+  current filter removes it and, if it contained focus, moves focus to the next
+  or previous visible checkbox, else the input. `countRemaining(tasks)` counts
+  all incomplete tasks regardless of filter. Clear completed is disabled when
+  there are no completed tasks, has a count-aware label, confirms with the
+  count (`Clear N completed task(s)? This can't be undone.`), removes completed
+  tasks with `removeCompleted`, announces `Cleared N completed task(s).`,
+  focuses the input, and never overwrites a storage failure. If a focused
+  Clear completed button becomes disabled, focus moves to the input.
 - Do not add `autofocus`; initial focus stays on the document, and first Tab
   reaches `#task-input`.
 
@@ -154,18 +202,25 @@ base URL from the same variable.
   (task text is user input; do not use `innerHTML`).
 - `renderTasks` replaces the whole list; add/delete patch the DOM incrementally
   instead. Keep delete focus management (focus next/previous checkbox or the
-  input) intact when editing `handleDelete`.
+  input) intact when editing `handleDelete`; keep toggle focus movement and
+  Clear completed focus fallback intact.
 - `#status` is the single polite live region (`role="status" aria-live="polite"`).
   `showStatus(message, tone)` supports `info`, `success`, and `error`; errors
   persist until cleared, non-error statuses auto-clear after
   `STATUS_TIMEOUT_MS`, and `clearStatus()` cancels stale timers and removes the
   tone. A success status must never overwrite a storage error.
-- The task input has an `.sr-only` label ("New task"); the Delete button gets an
-  `aria-label` that includes the task text (`Delete "<task>"`). Keep accessible
-  names in sync with behavior.
+- `#remaining-count` is plain visible text (not a live region). Filter controls
+  use native buttons inside `role="group" aria-label="Filter tasks"` with
+  `aria-pressed` reflecting `activeFilter`.
+- The task input has an `.sr-only` label ("New task"). Edit uses labels `Edit
+  task: <text>`, `Save "<text>"`, and `Cancel editing "<text>"`; the Delete
+  button gets an `aria-label` that includes the task text (`Delete "<task>"`).
+  Keep accessible names in sync with behavior.
 - Keep the contrast tokens in `src/style.css`: placeholder uses `--placeholder`
-  (same value as `--muted`) and Delete is never dimmed with opacity. Buttons,
-  Delete, and task labels have at least 44 px targets (48 px on coarse pointers).
+  (same value as `--muted`), Delete is never dimmed with opacity, and disabled
+  controls stay readable without opacity dimming. Buttons, filter controls,
+  Delete, Edit, task labels, and editor controls have at least 44 px targets
+  (48 px on coarse pointers); keep focus-visible outlines.
 
 ## Working rules
 

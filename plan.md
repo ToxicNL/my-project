@@ -8,8 +8,18 @@ no account, server, or backend.
 - Add a task by typing and pressing Enter (or clicking **Add task**). Blank
   submissions and tasks beyond the 1,000-task limit are rejected with an inline
   error that is announced to assistive technology.
-- Check a task off, or delete it. Add and delete results are announced through
-  the status live region.
+- Edit task text in place with the per-row **Edit** button and inline Save/Cancel
+  editor. Enter saves, Escape cancels, and blank edits are rejected with an
+  announced error while staying in edit mode.
+- Check a task off, or delete it. Add, edit, delete, clear, and import results
+  are announced through the status live region.
+- Filter tasks with native **All / Active / Done** buttons (`aria-pressed`).
+  Filtering changes only the visible rows; the full list stays in memory and
+  storage, and each filter has a distinct empty state.
+- Show a visible remaining-task count (`N task(s) left`) across all incomplete
+  tasks, regardless of the active filter.
+- Clear completed tasks after confirmation, preserving active tasks and focusing
+  the input; the button is count-aware and disabled when nothing is completed.
 - Auto-save tasks and their checked state in the browser (`localStorage`, key
   `project-checklist:v1`), so the list survives closing and reopening the page.
 - Keep other open tabs in sync through the browser's `storage` event.
@@ -23,29 +33,29 @@ no account, server, or backend.
 
 ### Deliberately out of scope for now
 
-- Editing task text in place
-- Filters (All / Active / Done)
-- Clear-completed action
-- Task counts / remaining totals
 - Accounts, cloud sync, or a backend
+
+All previously planned in-app features (edit in place, filters/remaining count,
+and clear completed) are now implemented; no additional in-app features are
+scheduled.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Page shell, all element IDs, static private-indexing and referrer meta |
-| `src/main.js` | DOM wiring, rendering, events, status messages, tab sync |
-| `src/tasks.js` | Pure task rules: create, validate, add-error classification, import/export payloads |
+| `index.html` | Page shell, all element IDs, filter controls, and static meta tags |
+| `src/main.js` | DOM wiring, rendering, editing, filters, counts, events, status messages, tab sync |
+| `src/tasks.js` | Pure task rules: create, validate, add-error classification, update/filter/count/remove helpers, import/export payloads |
 | `src/storage.js` | Load, save, and backup tasks in injected storage |
-| `src/style.css` | Styling (single stylesheet, ≥3:1 control borders, reduced-motion support) |
-| `tests/tasks.test.js` | Unit tests for task rules, add validation, and import validation |
+| `src/style.css` | Styling (single stylesheet, ≥3:1 control borders, editor/filter/count/disabled styles, reduced-motion support) |
+| `tests/tasks.test.js` | Unit tests for task rules, helper functions, add validation, and import validation |
 | `tests/storage.test.js` | Unit tests for storage load/save/backup behavior |
-| `tests/preview-hardening.test.js` | Unit tests for base paths, preview helpers, CSP sync, and private-indexing files |
-| `e2e/` | Playwright browser tests for keyboard, validation, persistence, import/export, preview hardening, and deployment files |
+| `tests/preview-hardening.test.js` | Unit tests for base paths, CSP/preview helpers, and private indexing files |
+| `e2e/` | Playwright browser tests for keyboard, editing, counts, clearing, filters, persistence, import/export, and preview hardening |
 | `playwright.config.js` | Chromium E2E config; builds fresh preview on port 4174 with optional `BASE_PATH` |
 | `public/robots.txt` | Copied to the build root; private indexing (`Disallow: /`) |
-| `public/404.html` | Static not-found page with a base-aware home link, copied to the build root |
-| `preview-hardening.js` | Shared base-path/CSP helpers and preview hardening plugin |
+| `public/404.html` | Static not-found page, copied to the build root; base-aware home link |
+| `preview-hardening.js` | Shared base/CSP/preview helpers and the preview hardening plugin |
 | `vite.config.js` | Sets `base` from `BASE_PATH`, registers preview hardening, scopes Vitest |
 | `.github/workflows/deploy.yml` | GitHub Pages build and deployment workflow |
 | `package.json` | Scripts and dev dependencies (Playwright, Vite, Vitest) |
@@ -67,7 +77,7 @@ Other commands:
 | Command | What it does |
 | --- | --- |
 | `npm run build` | Production build into `dist/` (honors `BASE_PATH`, default `/`) |
-| `npm run preview` | Serve the built `dist/` locally |
+| `npm run preview` | Serve the built `dist/` locally (honors `BASE_PATH`) |
 | `npm test` | Run the Vitest suite once |
 | `npm run test:watch` | Run Vitest in watch mode |
 | `npm run test:e2e` | Build and run the Chromium Playwright suite against preview on port 4174 (honors `BASE_PATH`) |
@@ -76,8 +86,8 @@ Install the Playwright browser once per machine with
 `npx playwright install chromium` before the first E2E run.
 
 For a subpath build (for example `/project-checklist/`), set `BASE_PATH` before
-building, previewing, or running E2E. In PowerShell set
-`$env:BASE_PATH = '/project-checklist/'` first.
+building or testing, such as `BASE_PATH=/project-checklist/ npm run build`. In
+PowerShell, set `$env:BASE_PATH = '/project-checklist/'` first.
 
 ## Data conventions
 
@@ -89,51 +99,76 @@ building, previewing, or running E2E. In PowerShell set
   or `invalid`.
 - Imported file size limit: 1 MiB.
 - Task limit: `MAX_TASKS` (1,000); additions are blocked before state changes.
+- `updateTaskText(tasks, id, rawText)` immutably updates matching text, trims and
+  caps at 200 characters, preserves `id`/`done`, and returns `null` for unknown
+  ids or blank input.
+- `filterTasks(tasks, filter)` returns a filtered array for `all`, `active`, or
+  `done` without mutating the full `tasks` array. The active filter is derived UI
+  state, defaults to `all`, and resets on reload.
+- `countRemaining(tasks)` counts all incomplete tasks regardless of the active
+  filter; `removeCompleted(tasks)` returns a new array containing only incomplete
+  tasks.
 - Unreadable data is backed up to `project-checklist:v1:backup` only if no backup
   exists; an existing backup is preserved (first backup wins).
 - Bump or version the storage key if the task shape changes.
 
 ## Accessibility and preview hardening
 
-- The task input and `.btn` controls use `--control-border`/
-  `--control-border-hover` (≥3:1 contrast), with `.btn--primary` using the accent
-  border; lighter `--border` is decorative only.
+- The task input, `.btn` controls, filter buttons, and inline editor use
+  `--control-border`/`--control-border-hover` (≥3:1 contrast), with selected
+  filter/primary actions using accent styles; lighter `--border` is decorative
+  only.
+- Filter controls are native buttons in a `role="group"` labelled **Filter tasks**
+  with `aria-pressed` selected state and keyboard operation.
+- Inline editing uses labels `Edit task: <text>`, `Save "<text>"`, and
+  `Cancel editing "<text>"`; Enter saves, Escape cancels, and blank edits show an
+  error status and `aria-invalid` while staying open. An editing row omits the
+  checkbox, Delete, and Edit controls so it cannot trigger them accidentally.
+- `#status` is the single polite live region; errors persist and non-error
+  statuses auto-clear. The remaining count is plain visible text (not a live
+  region).
+- Focus management: delete moves to the next/previous checkbox or the input;
+  toggle moves focus when the row leaves the active filter; clear moves focus to
+  the input; edit restores focus to Edit; disabling Clear completed while focused
+  moves focus to the input.
 - Initial focus stays on the document (no `autofocus`), so the first Tab reaches
   the task input.
+- Buttons, filter controls, Edit/Delete, labels, and editor controls meet 44 px
+  targets (48 px on coarse pointers); disabled Clear completed stays readable
+  without opacity dimming; motion respects `prefers-reduced-motion`.
 - `npm run preview` serves real 404s, sends CSP and security headers, caches
   `/assets/*` immutably, and serves HTML with `no-cache`. The CSP allows
   same-origin scripts and styles only: no inline scripts/styles/handlers or
   external CDNs, and `data:` URLs only for images. `npm run dev` does not apply
   these rules.
-- Preview middleware handles base paths: it strips the configured base when
-  serving files, redirects the bare base (`/base` → `/base/`), returns 404s
-  outside the base, and makes the 404 home link base-aware.
-- `CONTENT_SECURITY_POLICY` and `CONTENT_SECURITY_POLICY_META` in
-  `preview-hardening.js` are the single source of truth; the build-injected CSP
-  meta omits `frame-ancestors` (a header-only directive).
+- `preview-hardening.js` is the source of truth for the CSP directives and
+  base-path/CSP/preview helpers. The build injects a CSP meta tag (without
+  `frame-ancestors`) and rewrites the base placeholder in `404.html`; the
+  preview server adds the full header policy and base-aware routing.
+- `vite preview` is not a production server. GitHub Pages receives the meta CSP
+  and referrer policy but cannot mirror custom response headers, HSTS, or custom
+  caching; full header parity requires a fronting proxy/CDN.
 
 ## Deployment (GitHub Pages)
 
 - Hosting platform: **GitHub Pages**. Root hosting (`/`) is the default; subpath
   project sites are supported through `BASE_PATH` (supplied by
-  `actions/configure-pages` in the workflow).
-- Indexing: **private** — `index.html` and `404.html` carry `noindex`, and
+  `actions/configure-pages` in CI).
+- Private indexing: `index.html` and `404.html` carry `robots: noindex`;
   `robots.txt` uses `Disallow: /`. No canonical link, sitemap, or `Sitemap:` line
-  is added. These discourage indexing but do not restrict access.
-- Production origin/domain is not decided yet.
-- `.github/workflows/deploy.yml` deploys on pushes to `main` and manual dispatch:
-  `contents: read`, `pages: write`, `id-token: write`; configures Pages, runs
-  `npm ci` and `npm run build` with the Pages base path, uploads `dist`, and
-  deploys with the Pages actions. No SPA catch-all rewrite; no `_headers`/
-  `_redirects` files.
+  is added because the site is intentionally private.
+- `.github/workflows/deploy.yml` deploys on pushes to `main` and manual
+  `workflow_dispatch`: configures Pages, runs `npm ci`, builds with the Pages
+  base path, uploads `dist/`, and deploys via the Pages actions. No SPA catch-all
+  rewrite and no host config files (`_headers`/`_redirects`) are emitted.
 - GitHub Pages cannot set custom response headers. Production gets the meta CSP
-  and meta referrer policy, but not a CSP response header,
-  `X-Content-Type-Options: nosniff`, `Referrer-Policy` header,
-  `X-Frame-Options`, HSTS, or custom cache headers. Full header parity would
-  require a fronting proxy/CDN (out of scope).
-- Still external: choose the production origin/domain, connect the GitHub
-  repository, enable Pages with GitHub Actions as the source, run the deployment,
-  and verify the live URL.
+  and static referrer policy, but not the preview CSP header, `nosniff`,
+  `X-Frame-Options`, HSTS, or custom caching. A fronting proxy/CDN would be
+  needed for full response-header parity and is out of scope.
+- `noindex` and `Disallow: /` discourage indexing but do not restrict access.
+- External actions still needed: choose/confirm the production origin/domain,
+  connect the repository to GitHub Pages with Actions as the source, run the
+  workflow, and verify the live URL.
 
 ## Status
 
@@ -143,30 +178,35 @@ Implemented and verified in the app:
   confirmation.
 - Blank and over-limit task validation with `aria-invalid` and announced error
   messages; add/delete success statuses never overwrite storage failures.
+- Inline edit in place with helper validation, Enter/Escape/Save/Cancel, blank
+  edit error, persisted edits, storage-failure handling, and restoring focus.
+- Filter controls (All/Active/Done), filtered rendering with distinct empty
+  states, integration with add/toggle/delete/edit/import/clear/storage sync,
+  focus movement, and default All on reload.
+- Remaining-task count and count-aware Clear completed button with confirmation,
+  bulk removal, focus management, and storage-failure handling.
+- Styles for filters, count, editor, actions, disabled state, contrast tokens,
+  focus-visible states, target sizes, and reduced motion.
 - Keyboard flow verified on the preview build; no console errors, exceptions,
   or CSP violations.
-- Base-path-aware build/preview/404 handling, private indexing meta and
-  `robots.txt`, base-aware CSP build injection, GitHub Pages workflow, and
-  Vitest coverage for the preview/base helpers.
-- `npm test` passes all 61 unit tests; `npm run test:e2e` passes all 12
-  Playwright Chromium tests at root and with `BASE_PATH=/project-checklist/`;
-  `npm run build` succeeds.
+- `npm test` passes all 75 unit tests (3 files); `npm run test:e2e` passes all 30
+  Playwright Chromium tests at the default root and with
+  `BASE_PATH=/project-checklist/`; `npm run build` succeeds.
 
 Still pending before production:
 
-- Decide the production origin/domain.
-- Connect the repository to GitHub Pages, enable Actions-based Pages, run the
-  deploy workflow, and verify the live deployment (including noindex and base
-  paths).
+- Determine the production origin/domain and connect the repository to GitHub
+  Pages with Actions as the source; run `.github/workflows/deploy.yml` and verify
+  the live URL.
 - Complete manual screen-reader and real-device checks.
 
 Intentionally skipped for the private GitHub Pages deployment: canonical link,
 `public/sitemap.xml`, `robots.txt` Sitemap line, SPA catch-all rewrite, host
-config files, and full custom response-header parity (unavailable without a
-fronting proxy/CDN).
+config files, and full response-header parity without a proxying CDN.
 
 ## Possible next steps (not scheduled)
 
-- Edit a task in place
-- Filters and a remaining-task count
-- Clear-completed action
+All previously unscheduled in-app items — edit in place, filters with a
+remaining-task count, and clear completed — are implemented. No additional
+in-app features are scheduled; see the external production and manual-check
+items above.
