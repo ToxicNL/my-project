@@ -21,6 +21,7 @@ const STATUS_TIMEOUT_MS = 4000;
 const SAVE_ERROR_MESSAGE =
   "Couldn't save to this browser's storage. Changes may be lost on reload.";
 const EMPTY_TASK_MESSAGE = "Enter a task name. Blank tasks aren't added.";
+const EMPTY_EDIT_MESSAGE = "Enter a task name. Blank edits aren't saved.";
 const TASK_LIMIT_MESSAGE = `You've reached the limit of ${MAX_TASKS} tasks. Delete a task before adding another.`;
 
 const form = document.querySelector("#task-form");
@@ -50,6 +51,8 @@ function init() {
   list.addEventListener("click", handleDelete);
   list.addEventListener("click", handleEditClick);
   list.addEventListener("submit", handleEditSubmit);
+  list.addEventListener("keydown", handleEditKeydown);
+  list.addEventListener("input", handleEditInput);
   exportBtn.addEventListener("click", handleExport);
   importBtn.addEventListener("click", () => importInput.click());
   importInput.addEventListener("change", handleImport);
@@ -153,6 +156,7 @@ function handleEditSubmit(event) {
   const updated = updateTaskText(tasks, id, editInput.value);
   if (!updated) {
     editInput.setAttribute("aria-invalid", "true");
+    showStatus(EMPTY_EDIT_MESSAGE, "error");
     editInput.focus();
     return;
   }
@@ -160,6 +164,7 @@ function handleEditSubmit(event) {
   const updatedTask = updated.find((task) => task.id === id);
   tasks = updated;
   editingId = null;
+  if (statusEl.textContent === EMPTY_EDIT_MESSAGE) clearStatus();
 
   const newRow = buildTaskElement(updatedTask);
   row.replaceWith(newRow);
@@ -171,6 +176,7 @@ function openEdit(id) {
   const task = tasks.find((item) => item.id === id);
   if (!task) return;
 
+  if (statusEl.textContent === EMPTY_EDIT_MESSAGE) clearStatus();
   editingId = id;
   renderTasks();
   const editInput = list.querySelector(".task--editing .task__editor-input");
@@ -183,8 +189,26 @@ function cancelEdit(id) {
   if (!task) return;
 
   editingId = null;
+  if (statusEl.textContent === EMPTY_EDIT_MESSAGE) clearStatus();
   renderTasks();
   findRow(id)?.querySelector(".task__edit")?.focus();
+}
+
+function handleEditKeydown(event) {
+  if (event.key !== "Escape") return;
+
+  const editor = event.target.closest(".task__editor");
+  if (!editor) return;
+  event.preventDefault();
+  cancelEdit(editor.closest(".task").dataset.id);
+}
+
+function handleEditInput(event) {
+  const editInput = event.target.closest(".task__editor-input");
+  if (!editInput) return;
+
+  editInput.removeAttribute("aria-invalid");
+  if (statusEl.textContent === EMPTY_EDIT_MESSAGE) clearStatus();
 }
 
 function findRow(id) {
