@@ -8,6 +8,7 @@ import {
   createTask,
   getAddTaskError,
   parseImport,
+  removeCompleted,
   updateTaskText,
 } from "./tasks.js";
 import {
@@ -58,6 +59,7 @@ function init() {
   list.addEventListener("input", handleEditInput);
   exportBtn.addEventListener("click", handleExport);
   importBtn.addEventListener("click", () => importInput.click());
+  clearCompletedBtn.addEventListener("click", handleClearCompleted);
   importInput.addEventListener("change", handleImport);
   window.addEventListener("storage", handleStorageSync);
 }
@@ -136,6 +138,24 @@ function handleDelete(event) {
 }
 
 /* ---------- Edit in place ---------- */
+
+function handleClearCompleted() {
+  const completed = tasks.filter((task) => task.done).length;
+  if (completed === 0) return;
+
+  const message = `Clear ${completed} completed task${plural(completed)}? This can't be undone.`;
+  if (!window.confirm(message)) return;
+
+  editingId = null;
+  tasks = removeCompleted(tasks);
+  clearStatus();
+  const saved = saveTasks();
+  renderTasks();
+  input.focus();
+  if (saved) {
+    showStatus(`Cleared ${completed} completed task${plural(completed)}.`, "success");
+  }
+}
 
 function handleEditClick(event) {
   const editBtn = event.target.closest(".task__edit");
