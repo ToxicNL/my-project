@@ -63,7 +63,7 @@ Browser flows are covered by Playwright tests in `e2e/` using Chromium. Install 
 npx playwright install chromium
 ```
 
-Then run the suite; it builds a fresh `dist/` and serves it on port 4174. The current suite has 75 unit tests and 39 Chromium E2E tests (run at the default root and with the subpath setting below):
+Then run the suite; it builds a fresh `dist/` and serves it on port 4174. The current suite has 75 unit tests and 39 Chromium E2E tests across 11 specs (run at the default root and with the subpath setting below):
 
 ```bash
 npm run test:e2e
@@ -93,11 +93,13 @@ npm run preview
 
 `BASE_PATH` defaults to `/` (root hosting). Set it when building for a subpath, such as a GitHub Pages project site: `BASE_PATH=/project-checklist/ npm run build`.
 
-`npm run preview` applies the preview hardening rules: real 404 responses, security headers (including a CSP that allows same-origin scripts and styles only, with no inline scripts/styles or external CDNs and `data:` URLs only for images), immutable caching for `/assets/*`, and `no-cache` for HTML. `npm run dev` does not apply these rules. `vite preview` is not a production server, and GitHub Pages cannot set custom response headers; see [Deploy to GitHub Pages](#deploy-to-github-pages).
+`npm run preview` applies the preview hardening rules: real 404 responses, security headers (including a CSP that allows same-origin scripts and styles only, with no inline scripts/styles or external CDNs and `data:` URLs only for images), immutable caching for `/assets/*`, and `no-cache` for HTML. `npm run dev` does not apply these rules. `vite preview` is not a production server, and GitHub Pages cannot set custom response headers; see [Deploy to GitHub Pages](#deploy-to-github-pages). Performance measurements are recorded in [changelog.md](changelog.md).
 
 ## Deploy to GitHub Pages
 
-The site is live at <https://toxicnl.github.io/my-project/> using the default GitHub Pages project URL (no custom domain is configured). It is configured for private indexing (`<meta name="robots" content="noindex" />` and `robots.txt` with `Disallow: /`), with no canonical link or sitemap. `noindex` and `Disallow` discourage search engines but do not restrict access; a Pages site is still reachable by URL.
+The site is live at <https://toxicnl.github.io/my-project/> using the default GitHub Pages project URL (no custom domain is configured) under the `/my-project/` base path. Repository **Settings → Pages → Source** is **GitHub Actions**. Live HTTP checks and 48/48 browser checks passed on 2026-12-30 (workflow runs `52694497112` and `52694917320`); manual screen-reader and real-device checks are still pending and tracked in `todo.md`.
+
+It is configured for private indexing (`<meta name="robots" content="noindex" />` and `robots.txt` with `Disallow: /`), with no canonical link or sitemap. `noindex` and `Disallow` discourage search engines but do not restrict access; a Pages site is still reachable by URL.
 
 `.github/workflows/deploy.yml` deploys `dist/` to GitHub Pages on pushes to `main` (and manual workflow dispatch):
 
@@ -107,7 +109,7 @@ The site is live at <https://toxicnl.github.io/my-project/> using the default Gi
 
 GitHub Pages limitations:
 
-- GitHub Pages cannot attach custom response headers. The deployed page carries the build-injected CSP meta (which omits `frame-ancestors`) and the static referrer-policy meta, but not the preview CSP header, `X-Content-Type-Options`, `X-Frame-Options`, HSTS, or custom caching rules. Full header parity requires a fronting proxy/CDN and is out of scope for this static Pages deployment.
+- GitHub Pages cannot attach configurable custom response headers. The deployed page carries the build-injected CSP meta (which omits `frame-ancestors`) and the static referrer-policy meta. GitHub Pages sends HSTS automatically (`Strict-Transport-Security: max-age=31556952`), but not the preview CSP response header, `X-Content-Type-Options` (`nosniff`), `X-Frame-Options`, or custom immutable caching rules; assets use `Cache-Control: max-age=600`. Full header parity requires a fronting proxy/CDN and is out of scope for this static Pages deployment.
 - There is no SPA catch-all rewrite; unknown paths use the static `404.html` page.
 - Private indexing is a search-engine preference, not access control.
 
@@ -131,7 +133,7 @@ There is also no lint or typecheck command configured.
 | `tests/tasks.test.js` | Unit tests for task rules, helpers, and import validation |
 | `tests/storage.test.js` | Unit tests for storage load/save/backup |
 | `tests/preview-hardening.test.js` | Unit tests for base paths, CSP/preview helpers, and private indexing files |
-| `e2e/` | Playwright browser tests for keyboard, editing, counts, clearing, filters, persistence, import/export, and preview hardening |
+| `e2e/` | 11 Playwright specs for keyboard, editing, counts, clearing, filters, persistence, import/export, preview hardening, styles, responsive UX, and deployment files |
 | `playwright.config.js` | Chromium E2E config; builds and previews on port 4174 with optional `BASE_PATH` |
 | `public/robots.txt` | Copied to the build root; private indexing (`Disallow: /`) |
 | `public/404.html` | Static not-found page copied to the build root; base-aware home link |
@@ -139,3 +141,4 @@ There is also no lint or typecheck command configured.
 | `vite.config.js` | Sets `base` from `BASE_PATH`, registers preview hardening, scopes Vitest |
 | `.github/workflows/deploy.yml` | GitHub Pages build and deployment workflow |
 | `package.json` | Scripts and dev dependencies (Playwright, Vite, Vitest) |
+| `changelog.md` | Optimization baseline and OPT-02..05 results |

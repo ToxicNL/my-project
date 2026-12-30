@@ -81,10 +81,11 @@ base URL from the same variable.
   They run in the Node environment (storage tests use fake storage). Vitest is
   scoped to `tests/**/*.test.js` in `vite.config.js` so the Playwright specs in
   `e2e/` are not collected by `npm test`. The suite currently has 75 tests.
-- `e2e/` — Playwright browser tests for keyboard flows, editing, counts,
-  clearing, filters, persistence/tab sync, import/export, preview hardening, and
-  built deployment files (11 specs, 39 tests). They run against a freshly built
-  preview via `npm run test:e2e`.
+- `e2e/` — 11 Playwright specs (39 tests) for keyboard flows, editing, counts,
+  clearing, filters, persistence/tab sync, import/export, preview hardening,
+  styles/contrast/motion, responsive UX, and built deployment files. They run
+  against a freshly built preview via `npm run test:e2e` at the default root and
+  with `BASE_PATH` set.
 - `playwright.config.js` — Chromium only, `testDir: "e2e"`, and a webServer that
   builds and serves `vite preview` on `127.0.0.1:4174` with
   `reuseExistingServer: false` and `--strictPort --bypass-lock` (the Vite 8
@@ -108,23 +109,30 @@ base URL from the same variable.
   favicon). `CONTENT_SECURITY_POLICY`/`CONTENT_SECURITY_POLICY_META` here are the
   source of truth. `npm run dev` does not apply preview headers or the CSP, so
   changes can work in dev and fail under preview/production. `vite preview` is
-  not a production server. GitHub Pages deployment receives the meta CSP and
-  referrer policy, but not custom response headers (CSP header, `nosniff`,
-  `X-Frame-Options`, HSTS, or custom caching); full header parity needs a
-  fronting proxy/CDN.
+  not a production server. GitHub Pages sends HSTS automatically
+  (`Strict-Transport-Security: max-age=31556952`), but deployment receives only
+  the meta CSP and referrer policy, not the preview CSP header, `nosniff`,
+  `X-Frame-Options`, or custom immutable caching (`Cache-Control: max-age=600`);
+  full header parity needs a fronting proxy/CDN.
 - `.github/workflows/deploy.yml` — GitHub Pages workflow: pushes to `main` plus
   `workflow_dispatch`; uses `actions/configure-pages` base path as `BASE_PATH`,
   builds with `npm ci`, and deploys `dist` via the Pages actions. No SPA
   catch-all rewrite, and no host config files (`_headers`/`_redirects`). Pages
   source is GitHub Actions; the live site is
   <https://toxicnl.github.io/my-project/> (default project URL, no custom
-  domain, verified 2026-12-30).
+  domain, verified 2026-12-30 with 48/48 live browser checks). Successful runs:
+  `52694497112` (manual) and `52694917320` (push). Only manual screen-reader and
+  real-device checks remain pending (see `todo.md`).
+- `changelog.md` — optimization baseline and OPT-02..05 measurements/results;
+  update it when performance work or measured results change.
 - `README.md`, `plan.md`, `todo.md` — user-facing docs, current plan/status, and
-  prioritized backlog (unique task IDs and urgency scores). Keep them and this
-  file in sync when behavior, constants, storage keys, commands, or scope
-  change.
-- `.agents/skills/` + `skills-lock.json` — installed agent skills (tooling, not
-  app code). `dist/`, `node_modules/` — generated.
+  backlog/manual-check status (unique task IDs and historical urgency scores).
+  Keep them, `changelog.md`, and this file in sync when behavior, constants,
+  storage keys, commands, scope, or performance results change.
+- `.agents/skills/` + `skills-lock.json`, `.opencode/agents/reviewer.md` —
+  installed agent skills and review subagent config (tooling, not app code).
+  Generated/ignored folders: `dist/`, `node_modules/`, `test-results/`,
+  `playwright-report/`, `blob-report/`; do not edit generated output by hand.
 
 ## Data and storage conventions
 
@@ -234,5 +242,6 @@ base URL from the same variable.
   For base-path/preview/404 changes, rerun it with `BASE_PATH` set (for example
   `/project-checklist/`) as well as at the default root.
 - Do not add a new npm dependency without asking me first.
-- Keep `AGENTS.md`, `README.md`, `plan.md`, and `todo.md` in sync when behavior,
-  constants, storage keys, commands, or scope change.
+- Keep `AGENTS.md`, `README.md`, `plan.md`, `todo.md`, and `changelog.md` in
+  sync when behavior, constants, storage keys, commands, scope, or measured
+  performance results change.

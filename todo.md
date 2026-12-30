@@ -1,14 +1,27 @@
-# Prioritized todo list (from plan.md)
+# Todo list and current status
 
-## Scope
+## Current state
 
-All 15 executable actions below are implemented and verified (see `plan.md` Status and the commit history). The three original **Possible next steps (not scheduled)** are now complete: edit in place, filters + remaining count, and clear completed. Accounts/cloud/backend stay excluded. The GitHub Pages deployment is live and verified at <https://toxicnl.github.io/my-project/> using the default project URL (GitHub Actions source; no custom domain).
+All 15 in-app backlog items are implemented and verified. The three original
+**Possible next steps** (edit in place, filters + remaining count, clear
+completed) are complete, and optimization is finished (see
+[changelog.md](changelog.md)). Accounts, cloud sync, and a backend remain out of
+scope.
 
-**Urgency scale:** 1–10, relative to this optional backlog (10 = most urgent). Each change includes its unit tests (`npm test`) and a browser check (which can use `npm run test:e2e`) as part of done. No new npm dependencies.
+The site is live at <https://toxicnl.github.io/my-project/> using the default
+GitHub Pages project URL (no custom domain configured) with Pages source set to
+**GitHub Actions**. Verification on 2026-12-30 passed 75/75 unit tests, 39/39
+Playwright tests at root and `/project-checklist/`, HTTP checks, and 48/48 live
+browser checks.
 
-## Todo list (highest urgency first)
+**Only manual screen-reader and real-device checks remain pending.**
 
-| ID | Score | Area | Individual change | Files |
+## Completed in-app backlog (15/15)
+
+The scores below are retained from the original prioritization; every item is
+done.
+
+| ID | Score | Area | Change | Files |
 | --- | --- | --- | --- | --- |
 | EDIT-01 | 8/10 | Edit in place | Add `updateTaskText(tasks, id, rawText)` pure helper: trim, reject empty text or unknown id, cap at 200 chars (surrogate-safe), preserve `id`/`done`, immutable; unit tests. | `src/tasks.js`, `tests/tasks.test.js` |
 | EDIT-02 | 8/10 | Edit in place | Add a per-row **Edit** button (`aria-label='Edit "<task>"'`) and an inline editor with Save/Cancel; wire via list event delegation; focus the edit input on open. | `src/main.js`, `src/style.css` |
@@ -26,23 +39,65 @@ All 15 executable actions below are implemented and verified (see `plan.md` Stat
 | UI-01 | 5/10 | All new UI | Style the inline editor, filters, count, and disabled clear button with existing contrast tokens, focus-visible, 44/48 px targets, and reduced-motion support. | `src/style.css` |
 | DOC-01 | 2/10 | Docs | Update `plan.md` status/scope, `README.md`, and `AGENTS.md` conventions once the features land. | `plan.md`, `README.md`, `AGENTS.md` |
 
-## Blocked / not executable yet
+The original implementation order (edit → count → clear → filter → styles/docs)
+was completed; see the commit history for the sequence.
 
-This item is on `plan.md` but cannot be completed without something outside the codebase:
+## Completed externally (2026-12-30)
 
-- **Manual screen-reader and real-device checks** — needs a human with assistive technology/hardware.
+- **Production origin/domain:** default GitHub Pages project URL
+  <https://toxicnl.github.io/my-project/>; no custom domain configured.
+- **GitHub Pages deployment:** repository **Settings → Pages → Source** set to
+  **GitHub Actions**. The `Deploy to GitHub Pages` workflow succeeded on manual
+  run `52694497112` (`d4218c0`) and push run `52694917320` (`909228f`).
+- **Live verification:** HTTP checks confirmed the trailing-slash redirect,
+  page and hashed assets under `/my-project/`, static base-aware 404 page, and
+  private `robots.txt`; 48/48 live browser checks passed with zero console/page/
+  request/CSP errors during app use (see `plan.md` Deployment).
 
-Completed externally (2026-12-30):
+## Remaining — manual verification (blocked)
 
-- **Production origin/domain** — uses the default GitHub Pages project URL <https://toxicnl.github.io/my-project/>; no custom domain configured.
-- **GitHub Pages deployment and live verification** — repository Pages source set to GitHub Actions; the "Deploy to GitHub Pages" workflow ran successfully (`52694497112`) and the live URL passed HTTP and browser verification (see `plan.md` Status).
+Needs a human with assistive technology and real devices/hardware:
 
-Intentionally skipped because the site is private (`noindex` + `Disallow: /`) on GitHub Pages: canonical link, `public/sitemap.xml`, and the `robots.txt` `Sitemap:` line. Full response-header parity (CSP header, `nosniff`, `X-Frame-Options`, HSTS, custom caching) is unavailable on GitHub Pages without a fronting proxy/CDN and is out of scope.
+- **Windows desktop:** NVDA with current Chrome and Firefox (also test
+  keyboard-only navigation without a screen reader).
+- **Real iPhone:** Safari with VoiceOver.
+- **Real Android device:** Chrome with TalkBack.
+- **Optional:** high-contrast/forced-colors mode, reduced motion, and browser
+  zoom at 200%.
 
-## Suggested order
+Checklist to exercise on each combination:
 
-1. Edit in place: `EDIT-01` → `EDIT-02` → `EDIT-03` → `EDIT-04` (highest user value).
-2. Remaining-task count: `COUNT-02` → `COUNT-01` (small, visible win).
-3. Clear completed: `CLEAR-02` → `CLEAR-03` → `CLEAR-01` (needs safe bulk-delete confirmation).
-4. Filters: `FILTER-03` → `FILTER-04` → `FILTER-01` → `FILTER-02` (largest state-management change; build after edit/count/clear so they integrate once).
-5. Finish each feature with `UI-01` styling and update docs with `DOC-01`.
+- First Tab reaches the task input; form label and **Add task** are announced.
+- Adding a task announces `Task added.` and updates `N task(s) left`; blank
+  submission announces the error and marks the input invalid.
+- Inline **Edit** opens with the task text announced; Enter saves, Escape
+  cancels, blank edit announces an error and stays open; focus returns to Edit.
+- All/Active/Done announce selected state (`aria-pressed`); each empty view has
+  its distinct empty-state text.
+- Deleting a task announces `Task deleted.` and moves focus predictably; toggling
+  a task off the active filter moves focus to the next/previous checkbox or the
+  input.
+- **Clear completed** announces its count, confirmation, and
+  `Cleared N completed task(s).`; focus moves to the input and the button
+  becomes disabled.
+- Status messages, errors, and task text remain readable at 320px/mobile width;
+  no horizontal scrolling with long 200-character tasks.
+- Export downloads the expected JSON file; import announces replacement and
+  updates the list after confirmation.
+
+For each run, record OS/browser versions, assistive-technology name/version,
+pass/fail, and notes. Mark this item complete in `plan.md` and `todo.md` once
+the checks are done.
+
+## Intentionally skipped
+
+Because the site is private (`noindex` + `Disallow: /`) on GitHub Pages, the
+canonical link, `public/sitemap.xml`, and the `robots.txt` `Sitemap:` line are
+intentionally omitted. A SPA catch-all rewrite and host config files
+(`_headers`/`_redirects`) are not used.
+
+Full response-header parity is unavailable on GitHub Pages without a fronting
+proxy/CDN and is out of scope. GitHub Pages sends HSTS automatically
+(`Strict-Transport-Security: max-age=31556952`), but not the preview CSP response
+header, `X-Content-Type-Options` (`nosniff`), `X-Frame-Options`, or custom
+immutable caching; assets use `Cache-Control: max-age=600`.
