@@ -91,6 +91,11 @@ export function parseImport(data) {
   return tasks ? { ok: true, tasks } : { ok: false, error: "invalid" };
 }
 
+export function countRemaining(tasks) {
+  if (!Array.isArray(tasks)) return 0;
+  return tasks.filter((task) => !task.done).length;
+}
+
 export function buildExportPayload(tasks, now = new Date()) {
   return {
     version: EXPORT_VERSION,

@@ -4,6 +4,7 @@ import {
   MAX_TASKS,
   MAX_TASK_LENGTH,
   buildExportPayload,
+  countRemaining,
   createTask,
   getAddTaskError,
   parseImport,
@@ -190,6 +191,35 @@ describe("parseTasks", () => {
     ["string version", { version: "1", tasks: [] }],
   ])("rejects %s", (_label, input) => {
     expect(parseTasks(input)).toBeNull();
+  });
+});
+
+describe("countRemaining", () => {
+  it("returns 0 for empty or non-array input", () => {
+    expect(countRemaining([])).toBe(0);
+    expect(countRemaining(null)).toBe(0);
+    expect(countRemaining({ length: 2 })).toBe(0);
+  });
+
+  it("counts a single incomplete or completed task", () => {
+    expect(countRemaining([{ id: "1", text: "Open", done: false }])).toBe(1);
+    expect(countRemaining([{ id: "1", text: "Done", done: true }])).toBe(0);
+  });
+
+  it("counts only incomplete tasks in a mixed list", () => {
+    const tasks = [
+      { id: "1", text: "One", done: false },
+      { id: "2", text: "Two", done: true },
+      { id: "3", text: "Three", done: false },
+      { id: "4", text: "Four", done: true },
+    ];
+
+    expect(countRemaining(tasks)).toBe(2);
+    expect(tasks.map((task) => task.done)).toEqual([false, true, false, true]);
+  });
+
+  it("counts many incomplete tasks", () => {
+    expect(countRemaining(makeTasks(25))).toBe(25);
   });
 });
 
