@@ -165,11 +165,14 @@ function handleEditSubmit(event) {
   tasks = updated;
   editingId = null;
   if (statusEl.textContent === EMPTY_EDIT_MESSAGE) clearStatus();
+  const saved = saveTasks();
 
   const newRow = buildTaskElement(updatedTask);
   row.replaceWith(newRow);
   updateEmptyState();
   newRow.querySelector(".task__edit")?.focus();
+
+  if (saved) showStatus("Task updated.", "success");
 }
 
 function openEdit(id) {
