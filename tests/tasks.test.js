@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import {
+  EXPORT_VERSION,
+  MAX_TASK_LENGTH,
+  buildExportPayload,
+  createTask,
+  parseImport,
+  parseTasks,
+} from "../src/tasks.js";
+
+describe("createTask", () => {
+  it("trims text and creates an undone task with a unique id", () => {
+    const first = createTask("  Ship the release  ");
+    const second = createTask("Ship the release");
+
+    expect(first).toMatchObject({ text: "Ship the release", done: false });
+    expect(first.id).toEqual(expect.any(String));
+    expect(first.id.length).toBeGreaterThan(0);
+    expect(first.id).not.toBe(second.id);
+  });
+
+  it("caps text at MAX_TASK_LENGTH", () => {
+    const task = createTask("x".repeat(MAX_TASK_LENGTH + 25));
+
+    expect(task.text).toHaveLength(MAX_TASK_LENGTH);
+  });
+
+  it("returns null for empty, whitespace-only, or non-string input", () => {
+    expect(createTask("")).toBeNull();
+    expect(createTask("   ")).toBeNull();
+    expect(createTask(null)).toBeNull();
+    expect(createTask(42)).toBeNull();
+  });
+});
+
+describe("parseTasks", () => {
+  it("normalizes an exported object and regenerates unique ids", () => {
+    const parsed = parseTasks({
+      version: EXPORT_VERSION,
+      tasks: [
+        { id: "stored-id", text: "  First  ", done: true },
+        { text: "Second", done: false },
+      ],
+    });
+
+    expect(parsed).toHaveLength(2);
+    expect(parsed[0]).toMatchObject({ text: "First", done: true });
+    expect(parsed[1]).toMatchObject({ text: "Second", done: false });
+    expect(parsed[0].id).not.toBe("stored-id");
+    expect(new Set(parsed.map((task) => task.id)).size).toBe(2);
+  });
+
+  it("accepts a plain array and an object without a version", () => {
+    expect(parseTasks([{ text: "Plain array", done: false }])).toEqual([
+      { id: expect.any(String), text: "Plain array", done: false },
+    ]);
+    expect(parseTasks({ tasks: [{ text: "No version", done: true }] })).toEqual([
+      { id: expect.any(String), text: "No version", done: true },
+    ]);
+  });
+
+  it("accepts empty lists", () => {
+    expect(parseTasks([])).toEqual([]);
+    expect(parseTasks({ tasks: [] })).toEqual([]);
+    expect(parseTasks({ version: EXPORT_VERSION, tasks: [] })).toEqual([]);
+  });
+
+  it("trims and caps item text", () => {
+    const parsed = parseTasks([{ text: `  ${"y".repeat(MAX_TASK_LENGTH + 10)}  `, done: false }]);
+
+    expect(parsed[0].text).toHaveLength(MAX_TASK_LENGTH);
+    expect(parsed[0].text.startsWith(" ")).toBe(false);
+  });
+
+  it("only treats boolean true as done", () => {
+    const parsed = parseTasks([
+      { text: "true", done: true },
+      { text: "string true", done: "true" },
+      { text: "one", done: 1 },
+      { text: "missing" },
+      { text: "false", done: false },
+    ]);
+
+    expect(parsed.map((task) => task.done)).toEqual([true, false, false, false, false]);
+  });
+
+  it.each([
+    ["null", null],
+    ["a string", "tasks"],
+    ["an object with no tasks", {}],
+    ["non-array tasks", { tasks: "not an array" }],
+    ["a null entry", [null]],
+    ["an array entry", [[]]],
+    ["missing text", [{ done: false }]],
+    ["non-string text", [{ text: 42 }]],
+    ["blank text", [{ text: "   " }]],
+    ["unsupported version", { version: 2, tasks: [] }],
+    ["string version", { version: "1", tasks: [] }],
+  ])("rejects %s", (_label, input) => {
+    expect(parseTasks(input)).toBeNull();
+  });
+});
+
+describe("parseImport", () => {
+  it("returns normalized tasks for a valid export or plain array", () => {
+    const fromExport = parseImport({
+      version: EXPORT_VERSION,
+      tasks: [{ text: "Imported", done: true }],
+    });
+    const fromArray = parseImport([{ text: "Plain", done: false }]);
+
+    expect(fromExport).toEqual({
+      ok: true,
+      tasks: [{ id: expect.any(String), text: "Imported", done: true }],
+    });
+    expect(fromArray).toEqual({
+      ok: true,
+      tasks: [{ id: expect.any(String), text: "Plain", done: false }],
+    });
+  });
+
+  it("classifies unsupported versions separately", () => {
+    expect(parseImport({ version: 2, tasks: [{ text: "Future", done: false }] })).toEqual({
+      ok: false,
+      error: "unsupported-version",
+    });
+  });
+
+  it("classifies malformed input as invalid", () => {
+    expect(parseImport(null)).toEqual({ ok: false, error: "invalid" });
+    expect(parseImport({ tasks: "nope" })).toEqual({ ok: false, error: "invalid" });
+    expect(parseImport([{ text: "" }])).toEqual({ ok: false, error: "invalid" });
+  });
+});
+
+describe("buildExportPayload", () => {
+  it("exports version, timestamp, and only text/done for each task", () => {
+    const tasks = [
+      { id: "internal-1", text: "Write plan", done: true },
+      { id: "internal-2", text: "Ship it", done: false },
+    ];
+    const payload = buildExportPayload(tasks, new Date("2026-12-30T12:34:56.000Z"));
+
+    expect(payload).toEqual({
+      version: EXPORT_VERSION,
+      exportedAt: "2026-12-30T12:34:56.000Z",
+      tasks: [
+        { text: "Write plan", done: true },
+        { text: "Ship it", done: false },
+      ],
+    });
+    expect(payload.tasks.map((task) => Object.keys(task))).toEqual([
+      ["text", "done"],
+      ["text", "done"],
+    ]);
+  });
+});

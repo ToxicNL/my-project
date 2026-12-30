@@ -1,0 +1,328 @@
+import "./style.css";
+import {
+  MAX_IMPORT_BYTES,
+  buildExportPayload,
+  createTask,
+  parseImport,
+} from "./tasks.js";
+import {
+  STORAGE_KEY,
+  backupUnreadableData,
+  loadTasks,
+  parseStoredTasks,
+  saveTasks as writeTasks,
+} from "./storage.js";
+
+const STATUS_TIMEOUT_MS = 4000;
+const SAVE_ERROR_MESSAGE =
+  "Couldn't save to this browser's storage. Changes may be lost on reload.";
+
+const form = document.querySelector("#task-form");
+const input = document.querySelector("#task-input");
+const list = document.querySelector("#task-list");
+const emptyState = document.querySelector("#empty-state");
+const exportBtn = document.querySelector("#export-btn");
+const importBtn = document.querySelector("#import-btn");
+const importInput = document.querySelector("#import-input");
+const statusEl = document.querySelector("#status");
+
+const storage = getStorage();
+const loaded = loadTasks(storage);
+let tasks = loaded.tasks;
+let statusTimer;
+
+init();
+
+function init() {
+  renderTasks();
+  reportLoadIssue();
+
+  form.addEventListener("submit", handleAdd);
+  list.addEventListener("change", handleToggle);
+  list.addEventListener("click", handleDelete);
+  exportBtn.addEventListener("click", handleExport);
+  importBtn.addEventListener("click", () => importInput.click());
+  importInput.addEventListener("change", handleImport);
+  window.addEventListener("storage", handleStorageSync);
+}
+
+/* ---------- Task actions ---------- */
+
+function handleAdd(event) {
+  event.preventDefault();
+
+  const task = createTask(input.value);
+  if (!task) {
+    input.focus();
+    return;
+  }
+
+  tasks = [...tasks, task];
+  clearStatus();
+  saveTasks();
+
+  list.append(buildTaskElement(task));
+  updateEmptyState();
+
+  input.value = "";
+  input.focus();
+}
+
+function handleToggle(event) {
+  const checkbox = event.target.closest(".task__checkbox");
+  if (!checkbox) return;
+
+  const row = checkbox.closest(".task");
+  const task = tasks.find((item) => item.id === row.dataset.id);
+  if (!task) return;
+
+  const done = checkbox.checked;
+  tasks = tasks.map((item) => (item.id === task.id ? { ...item, done } : item));
+  row.classList.toggle("task--done", done);
+
+  clearStatus();
+  saveTasks();
+}
+
+function handleDelete(event) {
+  const button = event.target.closest(".task__delete");
+  if (!button) return;
+
+  const row = button.closest(".task");
+  const id = row.dataset.id;
+  const nextRow = row.nextElementSibling || row.previousElementSibling;
+
+  tasks = tasks.filter((item) => item.id !== id);
+  clearStatus();
+  saveTasks();
+
+  row.remove();
+  updateEmptyState();
+
+  const focusTarget = nextRow ? nextRow.querySelector(".task__checkbox") : input;
+  focusTarget?.focus();
+}
+
+/* ---------- Rendering ---------- */
+
+function renderTasks() {
+  list.replaceChildren(...tasks.map(buildTaskElement));
+  updateEmptyState();
+}
+
+function buildTaskElement(task) {
+  const row = document.createElement("li");
+  row.className = task.done ? "task task--done" : "task";
+  row.dataset.id = task.id;
+
+  const label = document.createElement("label");
+  label.className = "task__label";
+
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.className = "task__checkbox";
+  checkbox.checked = task.done;
+
+  const text = document.createElement("span");
+  text.className = "task__text";
+  text.textContent = task.text;
+
+  label.append(checkbox, text);
+
+  const deleteBtn = document.createElement("button");
+  deleteBtn.type = "button";
+  deleteBtn.className = "task__delete";
+  deleteBtn.textContent = "Delete";
+  deleteBtn.setAttribute("aria-label", `Delete "${task.text}"`);
+
+  row.append(label, deleteBtn);
+  return row;
+}
+
+function updateEmptyState() {
+  emptyState.hidden = tasks.length > 0;
+}
+
+/* ---------- Export / import ---------- */
+
+function handleExport() {
+  const payload = buildExportPayload(tasks);
+
+  const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `project-checklist-${localDateStamp()}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  showStatus(`Exported ${tasks.length} task${plural(tasks.length)}.`, "success");
+}
+
+async function handleImport(event) {
+  const file = importInput.files && importInput.files[0];
+  importInput.value = "";
+  if (!file) return;
+
+  clearStatus();
+
+  if (file.size > MAX_IMPORT_BYTES) {
+    showStatus("That file is too large. Imports must be 1 MB or smaller.", "error");
+    return;
+  }
+
+  let raw;
+  try {
+    raw = await file.text();
+  } catch {
+    showStatus("Couldn't read that file. Please try again.", "error");
+    return;
+  }
+
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    showStatus("That file isn't valid JSON.", "error");
+    return;
+  }
+
+  const result = parseImport(data);
+  if (!result.ok) {
+    showStatus(
+      result.error === "unsupported-version"
+        ? "That checklist export uses a version this app doesn't support."
+        : "That file doesn't look like a checklist export.",
+      "error",
+    );
+    return;
+  }
+
+  const imported = result.tasks;
+  const incoming = imported.length;
+  const current = tasks.length;
+  const message =
+    current > 0
+      ? `Replace your current ${current} task${plural(current)} with ${incoming} imported task${plural(incoming)}?`
+      : `Import ${incoming} task${plural(incoming)}?`;
+
+  if (!window.confirm(message)) {
+    showStatus("Import cancelled.", "info");
+    return;
+  }
+
+  tasks = imported;
+  const saved = saveTasks();
+  renderTasks();
+
+  if (saved) {
+    showStatus(`Imported ${incoming} task${plural(incoming)}.`, "success");
+  } else {
+    showStatus(
+      `Imported ${incoming} task${plural(incoming)}, but couldn't save to this browser's storage. Export a copy before closing this tab.`,
+      "error",
+    );
+  }
+}
+
+/* ---------- Storage ---------- */
+
+function getStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function reportLoadIssue() {
+  if (loaded.issue === "unavailable") {
+    showStatus(
+      "Couldn't access this browser's storage. Changes may be lost on reload.",
+      "error",
+    );
+    return;
+  }
+
+  if (loaded.issue !== "unreadable") return;
+
+  const backedUp = backupUnreadableData(storage, loaded.raw);
+  showStatus(
+    backedUp
+      ? "Saved tasks couldn't be read. The unreadable data was backed up before any new changes are saved."
+      : "Saved tasks couldn't be read. New changes may overwrite them.",
+    "error",
+  );
+}
+
+/**
+ * Saves the current tasks and surfaces storage failures.
+ * Returns true when the write succeeded.
+ */
+function saveTasks() {
+  const saved = writeTasks(storage, tasks);
+  if (!saved) {
+    showStatus(SAVE_ERROR_MESSAGE, "error");
+  }
+  return saved;
+}
+
+function handleStorageSync(event) {
+  if (event.key !== null && event.key !== STORAGE_KEY) return;
+
+  if (event.key === null || event.newValue === null) {
+    tasks = [];
+    clearStatus();
+    renderTasks();
+    return;
+  }
+
+  const incoming = parseStoredTasks(event.newValue);
+  if (!incoming) {
+    showStatus(
+      "Another tab saved data this app couldn't read. Your current tasks were kept.",
+      "error",
+    );
+    return;
+  }
+
+  tasks = incoming;
+  clearStatus();
+  renderTasks();
+}
+
+/* ---------- Status message ---------- */
+
+function showStatus(message, tone = "info") {
+  clearTimeout(statusTimer);
+  statusEl.textContent = message;
+  statusEl.dataset.tone = tone;
+
+  if (tone !== "error") {
+    statusTimer = setTimeout(clearStatus, STATUS_TIMEOUT_MS);
+  }
+}
+
+function clearStatus() {
+  clearTimeout(statusTimer);
+  statusEl.textContent = "";
+  delete statusEl.dataset.tone;
+}
+
+/* ---------- Helpers ---------- */
+
+function localDateStamp() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function plural(count) {
+  return count === 1 ? "" : "s";
+}

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="A simple project checklist that saves in your browser." />
+    <title>Project Checklist</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✅</text></svg>"
+    />
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <main class="app">
+      <header class="app__header">
+        <h1>Project Checklist</h1>
+        <p class="app__subtitle">
+          Add tasks, check them off, and come back anytime — everything is saved in this browser.
+        </p>
+      </header>
+
+      <form id="task-form" class="task-form" autocomplete="off">
+        <label class="sr-only" for="task-input">New task</label>
+        <input
+          id="task-input"
+          name="task"
+          class="task-form__input"
+          type="text"
+          placeholder="Add a task and press Enter"
+          maxlength="200"
+          required
+          autofocus
+        />
+        <button type="submit" class="btn btn--primary">Add task</button>
+      </form>
+
+      <ul id="task-list" class="task-list" aria-label="Tasks"></ul>
+      <p id="empty-state" class="empty-state">No tasks yet. Add your first one above.</p>
+
+      <footer class="app__footer">
+        <div class="data-actions">
+          <button id="export-btn" type="button" class="btn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <path d="m7 10 5 5 5-5" />
+              <path d="M12 15V3" />
+            </svg>
+            Export
+          </button>
+          <button id="import-btn" type="button" class="btn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <path d="m17 8-5-5-5 5" />
+              <path d="M12 3v12" />
+            </svg>
+            Import
+          </button>
+          <input id="import-input" type="file" accept="application/json,.json" hidden />
+        </div>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </footer>
+    </main>
+  </body>
+</html>
