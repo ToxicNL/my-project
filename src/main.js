@@ -4,6 +4,7 @@ import {
   MAX_TASKS,
   buildExportPayload,
   createTask,
+  getAddTaskError,
   parseImport,
 } from "./tasks.js";
 import {
@@ -17,6 +18,8 @@ import {
 const STATUS_TIMEOUT_MS = 4000;
 const SAVE_ERROR_MESSAGE =
   "Couldn't save to this browser's storage. Changes may be lost on reload.";
+const EMPTY_TASK_MESSAGE = "Enter a task name. Blank tasks aren't added.";
+const TASK_LIMIT_MESSAGE = `You've reached the limit of ${MAX_TASKS} tasks. Delete a task before adding another.`;
 
 const form = document.querySelector("#task-form");
 const input = document.querySelector("#task-input");
@@ -39,6 +42,7 @@ function init() {
   reportLoadIssue();
 
   form.addEventListener("submit", handleAdd);
+  input.addEventListener("input", handleInput);
   list.addEventListener("change", handleToggle);
   list.addEventListener("click", handleDelete);
   exportBtn.addEventListener("click", handleExport);
@@ -52,21 +56,33 @@ function init() {
 function handleAdd(event) {
   event.preventDefault();
 
-  const task = createTask(input.value);
-  if (!task) {
+  input.removeAttribute("aria-invalid");
+  const addError = getAddTaskError(input.value, tasks.length);
+  if (addError) {
+    if (addError === "empty") input.setAttribute("aria-invalid", "true");
+    showStatus(addError === "empty" ? EMPTY_TASK_MESSAGE : TASK_LIMIT_MESSAGE, "error");
     input.focus();
     return;
   }
 
+  const task = createTask(input.value);
+  if (!task) return;
+
   tasks = [...tasks, task];
-  clearStatus();
-  saveTasks();
+  const saved = saveTasks();
 
   list.append(buildTaskElement(task));
   updateEmptyState();
 
   input.value = "";
   input.focus();
+
+  if (saved) showStatus("Task added.", "success");
+}
+
+function handleInput() {
+  input.removeAttribute("aria-invalid");
+  if (statusEl.textContent === EMPTY_TASK_MESSAGE) clearStatus();
 }
 
 function handleToggle(event) {
@@ -95,13 +111,15 @@ function handleDelete(event) {
 
   tasks = tasks.filter((item) => item.id !== id);
   clearStatus();
-  saveTasks();
+  const saved = saveTasks();
 
   row.remove();
   updateEmptyState();
 
   const focusTarget = nextRow ? nextRow.querySelector(".task__checkbox") : input;
   focusTarget?.focus();
+
+  if (saved) showStatus("Task deleted.", "success");
 }
 
 /* ---------- Rendering ---------- */

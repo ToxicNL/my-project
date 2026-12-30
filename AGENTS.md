@@ -25,8 +25,9 @@ lint/typecheck commands; none exist.
   elements once at top level, so renaming/removing an ID or class in `index.html`
   requires a matching update here.
 - `src/tasks.js` — pure task rules: `MAX_TASK_LENGTH` (200), `MAX_IMPORT_BYTES`
-  (1 MiB), `EXPORT_VERSION` (1), `createTask`, `parseTasks`, `parseImport`, and
-  `buildExportPayload`. No DOM or storage access.
+  (1 MiB), `MAX_TASKS` (1000), `EXPORT_VERSION` (1), `createTask`,
+  `getAddTaskError`, `parseTasks`, `parseImport`, and `buildExportPayload`. No
+  DOM or storage access.
 - `src/storage.js` — `loadTasks(storage)`, `saveTasks(storage, tasks)`,
   `backupUnreadableData(storage, raw)`, and `parseStoredTasks(raw)`. Storage is
   injected so the module stays testable. `STORAGE_KEY` and `BACKUP_KEY` live
@@ -35,12 +36,19 @@ lint/typecheck commands; none exist.
   (`task__checkbox`, `task--done`) and CSS variables in `:root`. JS event
   delegation matches `.task__checkbox` and `.task__delete` via `closest()`, and
   rows are found via `.task` + `row.dataset.id`; keep those class names stable.
-  Respects `prefers-reduced-motion`.
+  Interactive control borders use `--control-border`/`--control-border-hover`
+  (≥3:1 contrast); lighter `--border` is for decorative borders only. Respects
+  `prefers-reduced-motion`.
 - `tests/` — Vitest unit tests for `tasks.js` (`tasks.test.js`) and `storage.js`
   (`storage.test.js`). The suite runs in the Node environment with fake storage;
   browser flows are verified with Playwright against the preview, not a
   committed E2E suite.
 - `public/robots.txt` — copied to the build root; keep it valid plain text.
+- `public/404.html` — static 404 body, used by preview and static hosts.
+- `vite.config.js` — preview-only hardening plugin: real 404s for unknown
+  paths/assets, CSP/security headers, immutable caching for `/assets/*`, and
+  no-cache HTML. Production hosting must mirror these rules; `vite preview` is
+  not a production server.
 - `.agents/skills/` + `skills-lock.json` — installed agent skills (tooling, not
   app code). `dist/`, `node_modules/` — generated.
 
@@ -74,7 +82,13 @@ lint/typecheck commands; none exist.
 - Mutations follow: update `tasks` array immutably → `saveTasks()` → update DOM
   (`append`/`remove`/`renderTasks`) → `updateEmptyState()`. Storage failures are
   surfaced via `showStatus(..., "error")`; non-error statuses auto-clear after
-  `STATUS_TIMEOUT_MS`.
+  `STATUS_TIMEOUT_MS`. Successful add/delete actions show a concise success
+  status, but a storage failure must never be overwritten by it.
+- Added tasks must respect `MAX_TASKS` before mutating state; `getAddTaskError`
+  classifies empty input (`"empty"`) and the cap (`"limit"`). Empty submissions
+  show `EMPTY_TASK_MESSAGE` and mark the input `aria-invalid`; editing clears it.
+- The add form no longer uses `autofocus`; initial focus stays on the document,
+  and first Tab reaches `#task-input`.
 
 ## DOM and accessibility conventions
 

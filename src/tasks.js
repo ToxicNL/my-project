@@ -15,6 +15,17 @@ export function createTask(rawText) {
 }
 
 /**
+ * Returns why a new task cannot be added, or null when it can.
+ * Empty input is reported before the task cap.
+ */
+export function getAddTaskError(rawText, currentCount = 0) {
+  const text = typeof rawText === "string" ? rawText.trim() : "";
+  if (!text) return "empty";
+  if (currentCount >= MAX_TASKS) return "limit";
+  return null;
+}
+
+/**
  * Accepts either the exported format ({ tasks: [...] }) or a plain array.
  * Returns normalized tasks, or null if the data is not a valid checklist.
  */

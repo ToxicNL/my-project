@@ -7,6 +7,8 @@
   --muted: #687083;
   --border: #e2e6ee;
   --border-strong: #cfd6e2;
+  --control-border: #768294;
+  --control-border-hover: #687083;
   --row-hover: #f6f8fc;
   --input-bg: #fbfcfe;
   --placeholder: #687083;
@@ -94,7 +96,7 @@ body {
   font-size: 1rem;
   color: var(--text);
   background: var(--input-bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   transition:
     border-color 0.15s ease,
@@ -128,7 +130,7 @@ body {
   line-height: 1.2;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   cursor: pointer;
   white-space: nowrap;
@@ -140,7 +142,7 @@ body {
 
 .btn:hover {
   background: var(--row-hover);
-  border-color: var(--border-strong);
+  border-color: var(--control-border-hover);
 }
 
 .btn:focus-visible {

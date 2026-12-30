@@ -5,6 +5,7 @@ import {
   MAX_TASK_LENGTH,
   buildExportPayload,
   createTask,
+  getAddTaskError,
   parseImport,
   parseTasks,
 } from "../src/tasks.js";
@@ -43,6 +44,29 @@ describe("createTask", () => {
     expect(createTask("   ")).toBeNull();
     expect(createTask(null)).toBeNull();
     expect(createTask(42)).toBeNull();
+  });
+});
+
+describe("getAddTaskError", () => {
+  it("classifies empty, whitespace-only, or non-string input as empty", () => {
+    expect(getAddTaskError("", 0)).toBe("empty");
+    expect(getAddTaskError("   ", 0)).toBe("empty");
+    expect(getAddTaskError(null, 0)).toBe("empty");
+    expect(getAddTaskError(42, 0)).toBe("empty");
+  });
+
+  it("allows non-empty text below the task limit", () => {
+    expect(getAddTaskError("Ship it", 0)).toBeNull();
+    expect(getAddTaskError("  Ship it  ", MAX_TASKS - 1)).toBeNull();
+  });
+
+  it("reports limit at or above MAX_TASKS", () => {
+    expect(getAddTaskError("One more", MAX_TASKS)).toBe("limit");
+    expect(getAddTaskError("One more", MAX_TASKS + 1)).toBe("limit");
+  });
+
+  it("reports empty before limit when the list is full", () => {
+    expect(getAddTaskError("   ", MAX_TASKS)).toBe("empty");
   });
 });
 
