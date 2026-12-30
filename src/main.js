@@ -1,11 +1,13 @@
 import "./style.css";
 import {
   MAX_IMPORT_BYTES,
+  MAX_TASK_LENGTH,
   MAX_TASKS,
   buildExportPayload,
   createTask,
   getAddTaskError,
   parseImport,
+  updateTaskText,
 } from "./tasks.js";
 import {
   STORAGE_KEY,
@@ -33,6 +35,7 @@ const statusEl = document.querySelector("#status");
 const storage = getStorage();
 const loaded = loadTasks(storage);
 let tasks = loaded.tasks;
+let editingId = null;
 let statusTimer;
 
 init();
@@ -45,6 +48,8 @@ function init() {
   input.addEventListener("input", handleInput);
   list.addEventListener("change", handleToggle);
   list.addEventListener("click", handleDelete);
+  list.addEventListener("click", handleEditClick);
+  list.addEventListener("submit", handleEditSubmit);
   exportBtn.addEventListener("click", handleExport);
   importBtn.addEventListener("click", () => importInput.click());
   importInput.addEventListener("change", handleImport);
@@ -122,6 +127,70 @@ function handleDelete(event) {
   if (saved) showStatus("Task deleted.", "success");
 }
 
+/* ---------- Edit in place ---------- */
+
+function handleEditClick(event) {
+  const editBtn = event.target.closest(".task__edit");
+  if (editBtn) {
+    openEdit(editBtn.closest(".task").dataset.id);
+    return;
+  }
+
+  const cancelBtn = event.target.closest(".task__cancel");
+  if (cancelBtn) {
+    cancelEdit(cancelBtn.closest(".task").dataset.id);
+  }
+}
+
+function handleEditSubmit(event) {
+  const editor = event.target.closest(".task__editor");
+  if (!editor) return;
+  event.preventDefault();
+
+  const row = editor.closest(".task");
+  const id = row.dataset.id;
+  const editInput = editor.querySelector(".task__editor-input");
+  const updated = updateTaskText(tasks, id, editInput.value);
+  if (!updated) {
+    editInput.setAttribute("aria-invalid", "true");
+    editInput.focus();
+    return;
+  }
+
+  const updatedTask = updated.find((task) => task.id === id);
+  tasks = updated;
+  editingId = null;
+
+  const newRow = buildTaskElement(updatedTask);
+  row.replaceWith(newRow);
+  updateEmptyState();
+  newRow.querySelector(".task__edit")?.focus();
+}
+
+function openEdit(id) {
+  const task = tasks.find((item) => item.id === id);
+  if (!task) return;
+
+  editingId = id;
+  renderTasks();
+  const editInput = list.querySelector(".task--editing .task__editor-input");
+  editInput?.focus();
+  editInput?.select();
+}
+
+function cancelEdit(id) {
+  const task = tasks.find((item) => item.id === id);
+  if (!task) return;
+
+  editingId = null;
+  renderTasks();
+  findRow(id)?.querySelector(".task__edit")?.focus();
+}
+
+function findRow(id) {
+  return Array.from(list.querySelectorAll(".task")).find((row) => row.dataset.id === id);
+}
+
 /* ---------- Rendering ---------- */
 
 function renderTasks() {
@@ -133,6 +202,43 @@ function buildTaskElement(task) {
   const row = document.createElement("li");
   row.className = task.done ? "task task--done" : "task";
   row.dataset.id = task.id;
+
+  if (editingId === task.id) {
+    row.classList.add("task--editing");
+
+    const editor = document.createElement("form");
+    editor.className = "task__editor";
+    editor.noValidate = true;
+
+    const editLabel = document.createElement("label");
+    editLabel.className = "sr-only";
+    editLabel.htmlFor = `edit-${task.id}`;
+    editLabel.textContent = `Edit task: ${task.text}`;
+
+    const editInput = document.createElement("input");
+    editInput.id = `edit-${task.id}`;
+    editInput.type = "text";
+    editInput.className = "task__editor-input";
+    editInput.value = task.text;
+    editInput.maxLength = MAX_TASK_LENGTH;
+    editInput.setAttribute("autocomplete", "off");
+
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "submit";
+    saveBtn.className = "btn btn--primary task__save";
+    saveBtn.textContent = "Save";
+    saveBtn.setAttribute("aria-label", `Save "${task.text}"`);
+
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "btn task__cancel";
+    cancelBtn.textContent = "Cancel";
+    cancelBtn.setAttribute("aria-label", `Cancel editing "${task.text}"`);
+
+    editor.append(editLabel, editInput, saveBtn, cancelBtn);
+    row.append(editor);
+    return row;
+  }
 
   const label = document.createElement("label");
   label.className = "task__label";
@@ -148,13 +254,23 @@ function buildTaskElement(task) {
 
   label.append(checkbox, text);
 
+  const actions = document.createElement("div");
+  actions.className = "task__actions";
+
+  const editBtn = document.createElement("button");
+  editBtn.type = "button";
+  editBtn.className = "task__edit";
+  editBtn.textContent = "Edit";
+  editBtn.setAttribute("aria-label", `Edit "${task.text}"`);
+
   const deleteBtn = document.createElement("button");
   deleteBtn.type = "button";
   deleteBtn.className = "task__delete";
   deleteBtn.textContent = "Delete";
   deleteBtn.setAttribute("aria-label", `Delete "${task.text}"`);
 
-  row.append(label, deleteBtn);
+  actions.append(editBtn, deleteBtn);
+  row.append(label, actions);
   return row;
 }
 
