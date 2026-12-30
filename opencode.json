@@ -19,6 +19,10 @@
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "deny" },
         { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "git diff*", "effect": "allow" },
+        { "action": "shell", "resource": "git status*", "effect": "allow" },
+        { "action": "shell", "resource": "git log*", "effect": "allow" },
+        { "action": "shell", "resource": "git show*", "effect": "allow" },
         { "action": "webfetch", "resource": "*", "effect": "deny" }
       ]
     },
@@ -26,10 +30,9 @@
       "description": "MUST BE USED whenever source files are created or changed to write unit/integration tests and run the test suite until passing",
       "mode": "subagent",
       "model": "openrouter/z-ai/glm-5.3:free",
+      "system": "Write comprehensive unit tests covering happy paths, boundary values, and error states matching the repository's existing test framework. Run the test suite via shell commands and fix any failing assertions before reporting back. Do not edit application source files; only create or update test files.",
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "deny" },
-        { "action": "edit", "resource": "**/*.test.*", "effect": "allow" },
-        { "action": "edit", "resource": "**/*.spec.*", "effect": "allow" },
         { "action": "edit", "resource": "*.test.*", "effect": "allow" },
         { "action": "edit", "resource": "*.spec.*", "effect": "allow" },
         { "action": "edit", "resource": "tests/**", "effect": "allow" },
@@ -38,6 +41,7 @@
         { "action": "shell", "resource": "npm run test*", "effect": "allow" },
         { "action": "shell", "resource": "npx vitest*", "effect": "allow" },
         { "action": "shell", "resource": "npx playwright test*", "effect": "allow" },
+        { "action": "shell", "resource": "npx playwright install*", "effect": "allow" },
         { "action": "shell", "resource": "pytest*", "effect": "allow" },
         { "action": "shell", "resource": "go test *", "effect": "allow" },
         { "action": "shell", "resource": "cargo test*", "effect": "allow" }
@@ -47,10 +51,10 @@
       "description": "MUST BE USED when public APIs, CLI flags, or setup steps change to update READMEs and Markdown documentation",
       "mode": "subagent",
       "model": "openrouter/z-ai/glm-5.3:free",
+      "system": "Inspect recent code changes and update corresponding Markdown documentation to reflect new flags, endpoints, or architectural decisions. Keep explanations concise and include runnable examples.",
       "steps": 10,
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "deny" },
-        { "action": "edit", "resource": "**/*.md", "effect": "allow" },
         { "action": "edit", "resource": "*.md", "effect": "allow" },
         { "action": "edit", "resource": "docs/**", "effect": "allow" },
         { "action": "shell", "resource": "*", "effect": "deny" }

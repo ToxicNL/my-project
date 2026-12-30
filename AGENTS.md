@@ -209,12 +209,12 @@ base URL from the same variable.
 - `opencode.json` — project OpenCode config (formatter disabled, generated/
   ignored folders excluded from the file watcher, OpenRouter subagents
   `reviewer`/`tester`/`docs`/`explore` with permissions and step limits);
-  `prompts/reviewer.txt` — strict `@reviewer` system prompt;
-  `.agents/skills/` + `skills-lock.json`, `.opencode/agents/*.md` — installed
-  agent skills and legacy subagent stubs (tooling, not app code);
-  see the Subagent Delegation Policy above. Generated/ignored
-  folders: `dist/`, `node_modules/`, `test-results/`, `playwright-report/`,
-  `blob-report/`; do not edit generated output by hand.
+  `prompts/reviewer.txt` — strict `@reviewer` system prompt; `opencode.json` is
+  the single source of truth for the subagents (`tester`/`docs` system prompts
+  live there too). `.agents/skills/` + `skills-lock.json` — installed agent
+  skills (tooling, not app code); see the Subagent Delegation Policy above.
+  Generated/ignored folders: `dist/`, `node_modules/`, `test-results/`,
+  `playwright-report/`, `blob-report/`; do not edit generated output by hand.
 
 ## Data and storage conventions
 
