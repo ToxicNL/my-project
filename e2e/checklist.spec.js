@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 const STATUS = "#status";
 
 test("keyboard flow supports add, check, delete, and focus management", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
 
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
   await page.keyboard.press("Tab");
@@ -34,7 +34,7 @@ test("keyboard flow supports add, check, delete, and focus management", async ({
 });
 
 test("delete focuses the next task checkbox when one remains", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   const input = page.locator("#task-input");
 
   await input.fill("First");
@@ -50,7 +50,7 @@ test("delete focuses the next task checkbox when one remains", async ({ page }) 
 });
 
 test("whitespace submission shows an error that clears on input", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   const input = page.locator("#task-input");
 
   await input.fill("   ");

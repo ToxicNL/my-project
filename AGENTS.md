@@ -19,12 +19,19 @@ Install the Playwright browser once per machine with
 `npx playwright install chromium` before the first E2E run. Do not add another
 npm dependency without asking me first.
 
+Build and preview honor `BASE_PATH` for subpath hosting (default `/`; for
+example `BASE_PATH=/project-checklist/ npm run build`). Playwright derives its
+base URL from the same variable.
+
 ## Layout and wiring
 
 - `index.html` — static markup with all element IDs (`#task-form`, `#task-input`,
   `#task-list`, `#empty-state`, `#export-btn`, `#import-btn`, `#import-input`,
   `#status`). `#task-input` has `maxlength` matching `MAX_TASK_LENGTH`; update
-  both together. Entry script is `<script type="module" src="/src/main.js">`.
+  both together. The head includes static private-indexing/referrer meta
+  (`robots: noindex`, `referrer: strict-origin-when-cross-origin`) and gets a
+  build-injected CSP meta; there is intentionally no canonical link. Entry
+  script is `<script type="module" src="/src/main.js">`.
 - `src/main.js` — DOM wiring, rendering, events, status messages, storage-event
   sync, and the `saveTasks()`/`reportLoadIssue()` UI wrappers. Queries DOM
   elements once at top level by ID, so renaming/removing an ID in `index.html`
@@ -48,32 +55,45 @@ npm dependency without asking me first.
   `--control-border-hover` (≥3:1 contrast); `.btn--primary` overrides with the
   accent border. Lighter `--border` is for decorative borders only. Respects
   `prefers-reduced-motion`.
-- `tests/` — Vitest unit tests for `tasks.js` (`tasks.test.js`) and `storage.js`
-  (`storage.test.js`). The suite runs in the Node environment with fake storage.
-  Vitest is scoped to `tests/**/*.test.js` in `vite.config.js` so the Playwright
-  specs in `e2e/` are not collected by `npm test`.
+- `tests/` — Vitest unit tests for `tasks.js` (`tasks.test.js`), `storage.js`
+  (`storage.test.js`), and `preview-hardening.js` (`preview-hardening.test.js`).
+  They run in the Node environment (storage tests use fake storage). Vitest is
+  scoped to `tests/**/*.test.js` in `vite.config.js` so the Playwright specs in
+  `e2e/` are not collected by `npm test`.
 - `e2e/` — Playwright browser tests for keyboard flows, validation,
-  persistence/tab sync, import/export, and preview hardening. They run against a
-  freshly built preview via `npm run test:e2e`.
+  persistence/tab sync, import/export, preview hardening, and built deployment
+  files. They run against a freshly built preview via `npm run test:e2e`.
 - `playwright.config.js` — Chromium only, `testDir: "e2e"`, and a webServer that
   builds and serves `vite preview` on `127.0.0.1:4174` with
   `reuseExistingServer: false` and `--strictPort --bypass-lock` (the Vite 8
   command lock would otherwise reject a second preview while a manual one is
-  running; the dedicated port prevents conflicts).
-- `public/robots.txt` — copied to the build root; keep it valid plain text.
-- `public/404.html` — static 404 body, used by preview and static hosts.
-- `vite.config.js` — preview-only hardening plugin (`configurePreviewServer`
-  only): real 404s for unknown paths/assets, CSP/security headers, immutable
+  running; the dedicated port prevents conflicts). `baseURL` and `webServer.url`
+  come from `normalizeBasePath(process.env.BASE_PATH)`.
+- `public/robots.txt` — copied to the build root; private indexing
+  (`User-agent: *` / `Disallow: /`) with no Sitemap line.
+- `public/404.html` — static 404 body, used by preview and static hosts; its
+  home link uses the `__BASE_PATH__` placeholder, replaced at build/preview.
+- `vite.config.js` — Vite config: `base` from
+  `normalizeBasePath(process.env.BASE_PATH)`, the preview hardening plugin, and
+  `test.include: ["tests/**/*.test.js"]`.
+- `preview-hardening.js` — shared base/CSP/preview helpers and
+  `previewHardeningPlugin()`. Build injects the CSP meta into `index.html` and
+  rewrites the `404.html` base placeholder; preview handles base redirects/
+  stripping, real 404s for unknown paths/assets, security headers, immutable
   caching for `/assets/*`, and no-cache HTML. The CSP allows same-origin scripts
   and styles only: no inline scripts, inline styles/`style=` attributes, inline
   handlers, or external CDNs; `data:` URLs are allowed only for images (the
-  favicon). `npm run dev` does not apply the plugin or CSP, so changes can work
-  in dev and fail under preview/production. Production hosting must mirror these
-  rules; `vite preview` is not a production server. The build and preview
-  middleware assume root hosting (`/`); a subpath deploy (for example a GitHub
-  Pages project site) needs a matching `base` plus middleware/test updates. Keep
-  the `CONTENT_SECURITY_POLICY` constant in `vite.config.js` as the source of
-  truth when adding host header configuration.
+  favicon). `CONTENT_SECURITY_POLICY`/`CONTENT_SECURITY_POLICY_META` here are the
+  source of truth. `npm run dev` does not apply preview headers or the CSP, so
+  changes can work in dev and fail under preview/production. `vite preview` is
+  not a production server. GitHub Pages deployment receives the meta CSP and
+  referrer policy, but not custom response headers (CSP header, `nosniff`,
+  `X-Frame-Options`, HSTS, or custom caching); full header parity needs a
+  fronting proxy/CDN.
+- `.github/workflows/deploy.yml` — GitHub Pages workflow: pushes to `main` plus
+  `workflow_dispatch`; uses `actions/configure-pages` base path as `BASE_PATH`,
+  builds with `npm ci`, and deploys `dist` via the Pages actions. No SPA
+  catch-all rewrite, and no host config files (`_headers`/`_redirects`).
 - `README.md`, `plan.md`, `todo.md` — user-facing docs, current plan/status, and
   prioritized backlog (unique task IDs and urgency scores). Keep them and this
   file in sync when behavior, constants, storage keys, commands, or scope
@@ -152,6 +172,8 @@ npm dependency without asking me first.
 - Run `npm test` before saying a change is done.
 - For changes affecting built output or browser behavior, also run
   `npm run test:e2e` (install Chromium once with `npx playwright install chromium`).
+  For base-path/preview/404 changes, rerun it with `BASE_PATH` set (for example
+  `/project-checklist/`) as well as at the default root.
 - Do not add a new npm dependency without asking me first.
 - Keep `AGENTS.md`, `README.md`, `plan.md`, and `todo.md` in sync when behavior,
   constants, storage keys, commands, or scope change.

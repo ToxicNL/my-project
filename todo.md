@@ -30,10 +30,11 @@ The executable items in `plan.md` are the three **Possible next steps (not sched
 
 These are on `plan.md` but cannot be completed without something outside the codebase:
 
-- **Determine production origin and hosting platform** — needs your decision; blocks the next two items.
-- **Canonical link, `public/sitemap.xml`, and `robots.txt` `Sitemap:` line** — blocked until the production origin is known.
-- **Mirror preview 404/security-header/cache behavior on the production host; HSTS over HTTPS** — blocked until the host is known; `vite.config.js` only covers preview.
+- **Determine production origin/domain** — needs your decision; no production origin is configured yet.
+- **Connect the repository to GitHub Pages, enable Pages with GitHub Actions as the source, run `.github/workflows/deploy.yml`, and verify the live URL** — needs repository/Pages access; the workflow and base-path handling are ready.
 - **Manual screen-reader and real-device checks** — needs a human with assistive technology/hardware.
+
+Intentionally skipped because the site is private (`noindex` + `Disallow: /`) on GitHub Pages: canonical link, `public/sitemap.xml`, and the `robots.txt` `Sitemap:` line. Full response-header parity (CSP header, `nosniff`, `X-Frame-Options`, HSTS, custom caching) is unavailable on GitHub Pages without a fronting proxy/CDN and is out of scope.
 
 ## Suggested order
 

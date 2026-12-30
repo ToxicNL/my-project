@@ -62,6 +62,14 @@ Then run the suite; it builds a fresh `dist/` and serves it on port 4174:
 npm run test:e2e
 ```
 
+To run the same browser tests against a subpath build, set `BASE_PATH` (for example `/project-checklist/`):
+
+```bash
+BASE_PATH=/project-checklist/ npm run test:e2e
+```
+
+In PowerShell, set it first: `$env:BASE_PATH = '/project-checklist/'`.
+
 ## Build and preview
 
 Create a production build in `dist/` (generated; do not edit by hand):
@@ -76,7 +84,25 @@ Serve the built `dist/` locally:
 npm run preview
 ```
 
-`npm run preview` applies the preview hardening rules: real 404 responses, security headers (including a CSP that allows same-origin scripts and styles only, with no inline scripts/styles or external CDNs and `data:` URLs only for images), immutable caching for `/assets/*`, and `no-cache` for HTML. `npm run dev` does not apply these rules. Production hosting must mirror them; `vite preview` is not a production server.
+`BASE_PATH` defaults to `/` (root hosting). Set it when building for a subpath, such as a GitHub Pages project site: `BASE_PATH=/project-checklist/ npm run build`.
+
+`npm run preview` applies the preview hardening rules: real 404 responses, security headers (including a CSP that allows same-origin scripts and styles only, with no inline scripts/styles or external CDNs and `data:` URLs only for images), immutable caching for `/assets/*`, and `no-cache` for HTML. `npm run dev` does not apply these rules. `vite preview` is not a production server, and GitHub Pages cannot set custom response headers; see [Deploy to GitHub Pages](#deploy-to-github-pages).
+
+## Deploy to GitHub Pages
+
+The site is configured for private indexing (`<meta name="robots" content="noindex" />` and `robots.txt` with `Disallow: /`), with no canonical link or sitemap. There is no production origin/domain configured yet. `noindex` and `Disallow` discourage search engines but do not restrict access; a Pages site is still reachable by URL.
+
+`.github/workflows/deploy.yml` deploys `dist/` to GitHub Pages on pushes to `main` (and manual workflow dispatch):
+
+1. Create or connect the GitHub repository and push the `main` branch.
+2. In the repository's **Settings → Pages**, set **Source** to **GitHub Actions**.
+3. Push to `main` or run the workflow manually. `actions/configure-pages` supplies the Pages base path as `BASE_PATH` (root for a user/org site, or `/repository/` for a project site); the build emits base-aware asset URLs and a base-aware 404 home link.
+
+GitHub Pages limitations:
+
+- It cannot set custom response headers. Production receives the build-injected meta CSP (without `frame-ancestors`) and meta referrer policy, but not a CSP response header, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-Frame-Options`, HSTS, or custom cache headers. Full response-header parity requires a fronting proxy/CDN.
+- There is no SPA catch-all rewrite; unknown paths return the static `404.html` page.
+- Preview-only headers, cache rules, and 404 routing are not applied in production.
 
 ## Out of scope
 
@@ -101,9 +127,12 @@ There is also no lint or typecheck command configured.
 | `src/style.css` | Single stylesheet, with contrast tokens and reduced-motion support |
 | `tests/tasks.test.js` | Unit tests for task rules and import validation |
 | `tests/storage.test.js` | Unit tests for storage load/save/backup |
-| `e2e/` | Playwright browser tests for the checklist and preview hardening |
-| `playwright.config.js` | Chromium E2E config; builds and previews on port 4174 |
-| `public/robots.txt` | Copied to the build root |
-| `public/404.html` | Static not-found page copied to the build root |
-| `vite.config.js` | Preview-only 404s, security headers/CSP, and caching rules |
+| `tests/preview-hardening.test.js` | Unit tests for base paths, preview helpers, CSP sync, and private-indexing files |
+| `e2e/` | Playwright browser tests for the checklist, preview hardening, and deployment files |
+| `playwright.config.js` | Chromium E2E config; builds and previews on port 4174 with optional `BASE_PATH` |
+| `public/robots.txt` | Private indexing (`Disallow: /`), copied to the build root |
+| `public/404.html` | Static not-found page with base-aware home link, copied to the build root |
+| `preview-hardening.js` | Shared base-path, CSP/meta, preview 404/header/cache helpers |
+| `vite.config.js` | Sets `base` from `BASE_PATH`, registers preview hardening, scopes Vitest |
+| `.github/workflows/deploy.yml` | GitHub Pages build and deployment workflow |
 | `package.json` | Scripts and dev dependencies (Playwright, Vite, Vitest) |

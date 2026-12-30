@@ -1,4 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import { normalizeBasePath } from "./preview-hardening.js";
+
+const basePath = normalizeBasePath(process.env.BASE_PATH);
+const baseURL = `http://127.0.0.1:4174${basePath}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -7,7 +11,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:4174",
+    baseURL,
     trace: "on-first-retry",
   },
   projects: [
@@ -19,7 +23,7 @@ export default defineConfig({
   webServer: {
     command:
       "npm run build && npm run preview -- --host 127.0.0.1 --port 4174 --strictPort --bypass-lock",
-    url: "http://127.0.0.1:4174",
+    url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,
   },

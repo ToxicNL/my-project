@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 const STORAGE_KEY = "project-checklist:v1";
 
 test("reload persists tasks and checked state", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   await page.locator("#task-input").fill("Persist me");
   await page.locator("#task-input").press("Enter");
   await page.getByRole("checkbox", { name: "Persist me" }).check();
@@ -17,8 +17,8 @@ test("reload persists tasks and checked state", async ({ page }) => {
 
 test("storage events keep tabs in sync", async ({ page, context }) => {
   const secondPage = await context.newPage();
-  await page.goto("/");
-  await secondPage.goto("/");
+  await page.goto("./");
+  await secondPage.goto("./");
 
   await page.locator("#task-input").fill("Shared task");
   await page.locator("#task-input").press("Enter");
@@ -41,7 +41,7 @@ test("1000-task cap blocks adding without changing storage", async ({ page }) =>
     },
     { key: STORAGE_KEY, items: tasks },
   );
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator(".task")).toHaveCount(1000);
 
   const input = page.locator("#task-input");
@@ -61,7 +61,7 @@ test("storage write failures keep the error status visible", async ({ page }) =>
       return originalSetItem.call(this, itemKey, value);
     };
   }, STORAGE_KEY);
-  await page.goto("/");
+  await page.goto("./");
 
   const input = page.locator("#task-input");
   await input.fill("Unsaved");

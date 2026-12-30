@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 
 test("export downloads a valid JSON payload", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   await page.locator("#task-input").fill("Export me");
   await page.locator("#task-input").press("Enter");
   await page.getByRole("checkbox", { name: "Export me" }).check();
@@ -20,7 +20,7 @@ test("export downloads a valid JSON payload", async ({ page }) => {
 });
 
 test("import replaces tasks after confirmation", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   await page.locator("#task-input").fill("Existing");
   await page.locator("#task-input").press("Enter");
 
@@ -51,7 +51,7 @@ test("import replaces tasks after confirmation", async ({ page }) => {
 });
 
 test("rejected imports keep existing tasks", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   await page.locator("#task-input").fill("Existing");
   await page.locator("#task-input").press("Enter");
   const input = page.locator("#import-input");
