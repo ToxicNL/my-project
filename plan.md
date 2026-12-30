@@ -204,6 +204,46 @@ Intentionally skipped for the private GitHub Pages deployment: canonical link,
 `public/sitemap.xml`, `robots.txt` Sitemap line, SPA catch-all rewrite, host
 config files, and full response-header parity without a proxying CDN.
 
+## Optimization baseline
+
+Measured at commit `35e74d9` with a temporary Playwright/Chromium audit script
+against fresh `vite preview` builds on port 4175 (temp script removed after
+audit). Headless Chromium did not expose `performance` paint entries, so load
+timings are Navigation Timing plus a rAF check when all 1,000 rows are rendered;
+interaction timings are synchronous in-page `performance.now()` medians of 3
+runs (5 for toggles).
+
+| Metric | Root `/` | Subpath `/project-checklist/` |
+| --- | --- | --- |
+| Build raw / gzip total | 22,233 / 7,558 B | 22,287 / 7,571 B |
+| `index.html` raw / gzip | 3,797 / 1,343 B | 3,833 / 1,349 B |
+| JS raw / gzip | 11,447 / 3,977 B | 11,447 / 3,977 B |
+| CSS raw / gzip | 6,520 / 1,919 B | 6,520 / 1,919 B |
+| Empty page DOMContentLoaded / load | 44.4 / 44.5 ms | 23.5 / 24.9 ms |
+| 1,000-row render-ready (rAF) / DCL | 96.6 / 56.7 ms | 93.8 / 40.1 ms |
+| Toggle 1 task (median) | 0.3 ms | 0.3 ms |
+| Filter All render 1,000 rows (median) | 7.7 ms | 8.2 ms |
+| Filter Active render 999 rows (median) | 7.7 ms | 8.6 ms |
+| Open inline edit (median) | 43.9 ms | 44.2 ms |
+| Delete 1 task | 2.1 ms | 2.1 ms |
+
+Quality baseline: preview returns `200`, CSP/security headers, immutable `/assets/*`
+cache and `no-cache` HTML; unknown paths return `404`; zero console errors,
+exceptions, failed requests, CSP violations, external requests, or unlabeled
+visible controls; all contrast ratios pass (text 15.7:1, muted 4.96:1, control
+border 3.9:1, placeholder 4.83:1, accent 5.17:1, danger 6.47:1, success 5.02:1).
+
+Findings:
+
+- Opening the inline editor on a 1,000-task list is the main hotspot (~44 ms)
+  because it re-renders the full list; filter rendering (~8 ms), toggles (~0.3 ms),
+  and deletes (~2 ms) are already fast. OPT-02 should target the edit-open path
+  with a low-risk fix and compare against this baseline.
+- Root and subpath builds have matching behavior; only HTML/404 sizes differ by
+  the base-path prefix.
+- No accessibility/markup regressions were detected by the automated baseline;
+  manual screen-reader/device checks remain external.
+
 ## Possible next steps (not scheduled)
 
 All previously unscheduled in-app items — edit in place, filters with a
