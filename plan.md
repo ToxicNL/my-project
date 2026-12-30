@@ -116,11 +116,19 @@ Implemented and verified in the app:
 
 Still pending before production:
 
-- Determine the production origin and hosting platform.
-- Add canonical link, `public/sitemap.xml`, and the `Sitemap:` line in
-  `robots.txt` once the origin is known.
+- Determine the production origin (scheme + host + base path), hosting platform,
+  and whether the site should be publicly indexable. Root hosting (`/`) is
+  strongly preferred; a subpath host (such as a GitHub Pages project site)
+  requires `base` in `vite.config.js`, base-aware preview middleware and 404
+  fallback, and updated Playwright paths.
+- If the site is public, add the canonical link, `public/sitemap.xml`, and the
+  `Sitemap:` line in `robots.txt` once the origin is known. If it should stay
+  private, use `noindex` plus `Disallow: /` instead and skip the sitemap.
 - Mirror preview 404/security-header/cache behavior on the production host;
-  enable HSTS only over HTTPS.
+  enable HSTS only over HTTPS. Hosts without custom headers (for example GitHub
+  Pages) need a fronting proxy/CDN or cannot satisfy this requirement.
+- Keep the CSP value in `vite.config.js` (`CONTENT_SECURITY_POLICY`) as the
+  source of truth when adding host header configuration, and keep both in sync.
 - Complete manual screen-reader and real-device checks.
 
 ## Possible next steps (not scheduled)

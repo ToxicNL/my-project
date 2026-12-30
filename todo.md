@@ -4,7 +4,7 @@
 
 The executable items in `plan.md` are the three **Possible next steps (not scheduled)**: edit in place, filters + remaining count, and clear completed. They also still appear under **Deliberately out of scope for now**; this list treats “Possible next steps” as the candidate backlog, so each would need to be moved into scope before implementation. Accounts/cloud/backend stay excluded.
 
-**Urgency scale:** 1–10, relative to this optional backlog (10 = most urgent). Each change includes its unit tests (`npm test`) and a Playwright/browser check (`npm run test:e2e`) as part of done. No new npm dependencies.
+**Urgency scale:** 1–10, relative to this optional backlog (10 = most urgent). Each change includes its unit tests (`npm test`) and a browser check (which can use `npm run test:e2e`) as part of done. No new npm dependencies.
 
 ## Todo list (highest urgency first)
 

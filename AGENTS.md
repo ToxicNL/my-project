@@ -57,7 +57,9 @@ npm dependency without asking me first.
   freshly built preview via `npm run test:e2e`.
 - `playwright.config.js` — Chromium only, `testDir: "e2e"`, and a webServer that
   builds and serves `vite preview` on `127.0.0.1:4174` with
-  `reuseExistingServer: false`.
+  `reuseExistingServer: false` and `--strictPort --bypass-lock` (the Vite 8
+  command lock would otherwise reject a second preview while a manual one is
+  running; the dedicated port prevents conflicts).
 - `public/robots.txt` — copied to the build root; keep it valid plain text.
 - `public/404.html` — static 404 body, used by preview and static hosts.
 - `vite.config.js` — preview-only hardening plugin (`configurePreviewServer`
@@ -67,7 +69,11 @@ npm dependency without asking me first.
   handlers, or external CDNs; `data:` URLs are allowed only for images (the
   favicon). `npm run dev` does not apply the plugin or CSP, so changes can work
   in dev and fail under preview/production. Production hosting must mirror these
-  rules; `vite preview` is not a production server.
+  rules; `vite preview` is not a production server. The build and preview
+  middleware assume root hosting (`/`); a subpath deploy (for example a GitHub
+  Pages project site) needs a matching `base` plus middleware/test updates. Keep
+  the `CONTENT_SECURITY_POLICY` constant in `vite.config.js` as the source of
+  truth when adding host header configuration.
 - `README.md`, `plan.md`, `todo.md` — user-facing docs, current plan/status, and
   prioritized backlog (unique task IDs and urgency scores). Keep them and this
   file in sync when behavior, constants, storage keys, commands, or scope
