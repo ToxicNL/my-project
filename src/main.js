@@ -4,6 +4,7 @@ import {
   MAX_TASK_LENGTH,
   MAX_TASKS,
   buildExportPayload,
+  countRemaining,
   createTask,
   getAddTaskError,
   parseImport,
@@ -32,6 +33,7 @@ const exportBtn = document.querySelector("#export-btn");
 const importBtn = document.querySelector("#import-btn");
 const importInput = document.querySelector("#import-input");
 const statusEl = document.querySelector("#status");
+const remainingCountEl = document.querySelector("#remaining-count");
 
 const storage = getStorage();
 const loaded = loadTasks(storage);
@@ -104,6 +106,7 @@ function handleToggle(event) {
   const done = checkbox.checked;
   tasks = tasks.map((item) => (item.id === task.id ? { ...item, done } : item));
   row.classList.toggle("task--done", done);
+  updateRemainingCount();
 
   clearStatus();
   saveTasks();
@@ -303,6 +306,12 @@ function buildTaskElement(task) {
 
 function updateEmptyState() {
   emptyState.hidden = tasks.length > 0;
+  updateRemainingCount();
+}
+
+function updateRemainingCount() {
+  const remaining = countRemaining(tasks);
+  remainingCountEl.textContent = `${remaining} task${plural(remaining)} left`;
 }
 
 /* ---------- Export / import ---------- */
