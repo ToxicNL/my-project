@@ -1,26 +1,32 @@
 # Changelog
 
 Project Checklist is complete and live at <https://toxicnl.github.io/my-project/>.
-This file records the optimization baseline and the OPT-02 through OPT-06 work
+This file records the optimization baseline and the OPT-02 through OPT-07 work
 in chronological order. Feature, testing, and deployment status live in
 `plan.md` and `README.md`.
 
 ## Current result
 
-- All planned in-app features (including search, progress, and one-level undo)
-  and optimization work are complete; no additional in-app work is scheduled.
+- All planned in-app features (including search, progress, and one-level undo),
+  optimization work, the Field Ledger design, accessibility/interface-guideline
+  fixes, and CI/security hardening are complete; no additional in-app work is
+  scheduled.
 - Opening the inline editor on a 1,000-task list is about 95% faster than the
   baseline: 43.9 → 2.2 ms on the root build and 44.2 → 2.2 ms on the
   `/project-checklist/` subpath build, because only the affected row is replaced
-  instead of re-rendering the full list.
-- Final production assets (root): CSS 7,285 B raw / 2,133 B gzip; JS 13,848 /
-  4,699 B; HTML 4,935 / 1,568 B; total 26,537 / 8,719 B. Subpath total: 26,591 /
-  8,733 B.
-- Verification: 85/85 Vitest unit tests (3 files); 49/49 Playwright Chromium
-  tests (12 specs) at the default root and with `BASE_PATH=/project-checklist/`;
-  `npm run build` succeeds. The live site remains the earlier verified build
-  (HTTP checks and 48/48 browser checks on 2026-12-30) until the next push to
-  `main`; new local changes are verified by the test suite.
+  instead of re-rendering the full list. In OPT-07, `content-visibility: auto`
+  keeps 1,000-task interaction medians around 2.2 ms (narrow search), 8.2 ms
+  (all-match search), and 1.3 ms (first toggle).
+- Final production assets (root): CSS 9,792 B raw / 2,776 B gzip; JS 15,287 /
+  5,177 B; HTML 5,723 / 1,754 B; 404 443 / 273 B; robots 26 / 46 B; fonts
+  33,996 B WOFF2 (already compressed). Total excluding the WOFF2: 31,271 /
+  10,026 B. Subpath total excluding the WOFF2: 31,361 / 10,054 B.
+- Verification: 86/86 Vitest unit tests (3 files); 62/62 Playwright Chromium
+  tests (13 specs) at the default root and with `BASE_PATH=/project-checklist/`;
+  `npm run build` succeeds and `npm audit` reports 0 vulnerabilities. The live
+  site remains the earlier verified build (HTTP checks and 48/48 browser checks
+  on 2026-12-30) until the next push to `main`; new local changes are verified
+  by the test suite and deploy through the verify-gated workflow.
 - Only manual screen-reader and real-device checks remain pending.
 
 ## Baseline — commit `35e74d9`
@@ -206,3 +212,65 @@ Results:
   `e2e/search-progress-undo.spec.js` (10 tests) and updated existing specs.
   `npm run build` succeeds. Optimization and planned features are complete;
   only manual screen-reader and real-device checks remain pending.
+
+## OPT-07 — Field Ledger redesign, interface audit, and hardening
+
+Reworked the UI into the Field Ledger design: a two-column layout with a pine
+rail (title, subtitle, native progress, remaining count) and a paper work
+column, self-hosted Atkinson Hyperlegible Next (OFL, 33,996 B WOFF2, preloaded
+and Vite-hashed), custom square checkboxes, highlight-selected filters, crisp
+8px sheet corners with a hard offset shadow, and `content-visibility: auto` on
+task rows (editing rows stay visible). Added `theme-color`, `touch-action:
+manipulation`, `overscroll-behavior: none` for fine pointers, `text-wrap:
+balance`/`pretty`, `tabular-nums`, and hidden native search cancel controls.
+
+Fixed confirmed regressions: added `novalidate` and inline live field errors
+(`#task-error`, `.task__editor-error`, `aria-describedby`/`aria-invalid`),
+shared `focusAdjacentRow` skipping editing rows when delete/toggle/edit removes
+focus, IME composition guards for Escape, undo timeout pausing on status-row
+hover/focus with input focus fallback, and removed the `/` shortcut for WCAG
+2.1.4. Applied interface-guideline updates: filter state synced to
+`?filter=active|done` via `replaceState`/`popstate` (search stays ephemeral),
+Title Case action labels (`Add Task`, `Clear Completed`, `Clear Search`),
+placeholder ellipses/examples, actionable import/error copy, `1&nbsp;MiB`
+wording, `edit-task` input name, `:focus-visible` input outlines, and
+`Intl.DateTimeFormat`/`Intl.NumberFormat` for dates/counts.
+
+Hardened preview and delivery: added `Permissions-Policy`, COOP, and CORP
+preview headers (HTML and 404); added `engines.node` and a verify-gated,
+SHA-pinned GitHub Actions workflow with 15-minute timeouts, Node 24,
+pull-request verification, and root + `/project-checklist/` E2E runs before
+deploy. No dependencies were added. Documented that `robots.txt` on a project
+subpath may be ignored by crawlers (the `noindex` meta remains effective) and
+that GitHub Pages cannot set the new preview headers.
+
+Measured with a temporary Playwright/Chromium script (removed afterwards) on a
+1,000-task preview at root, 3 runs (medians; ranges in parentheses):
+
+| Metric | OPT-06 root | OPT-07 root |
+| --- | --- | --- |
+| Build raw / gzip total (excl. WOFF2) | 26,537 / 8,719 B | 31,271 / 10,026 B |
+| WOFF2 font | not present | 33,996 B |
+| `index.html` raw / gzip | 4,935 / 1,568 B | 5,723 / 1,754 B |
+| CSS raw / gzip | 7,285 / 2,133 B | 9,792 / 2,776 B |
+| JS raw / gzip | 13,848 / 4,699 B | 15,287 / 5,177 B |
+| Load wall time (median) | not measured here | 177.4 ms (175.6–183.1) |
+| Navigation DCL / load (median) | not measured here | 120.4 / 126.2 ms |
+| Narrow search (1 row, median) | 1.4 ms (~111 rows) | 2.2 ms (2.1–2.4) |
+| All-match search (1,000 rows, median) | 7.3 ms | 8.2 ms (7.9–8.5) |
+| First checkbox toggle (median) | 0.4 ms | 1.3 ms (1.1–1.7) |
+| Font loaded | no custom font | true (`document.fonts` loaded) |
+
+- Subpath production assets: CSS 9,810 / 2,787 B; JS 15,287 / 5,177 B; HTML
+  5,777 / 1,764 B; 404 461 / 280 B; robots 26 / 46 B; total excluding WOFF2
+  31,361 / 10,054 B.
+- Bundle growth is mostly the self-hosted 33,996 B font plus the design CSS;
+  no npm dependencies were added. Interaction timings stayed within about 1 ms
+  of OPT-06, and `content-visibility: auto` kept 1,000-row search/toggle work
+  close to OPT-06 while the load included the new font and layout.
+- Verification: `npm test` passes **86/86** unit tests (3 files, including a new
+  header-constant test); `npm run test:e2e` passes **62/62** tests across 13
+  specs at the default root and with `BASE_PATH=/project-checklist/`, including
+  the new `e2e/regressions.spec.js` (13 tests) and updated copy/design/header
+  assertions; `npm run build` succeeds; `npm audit` reports 0 vulnerabilities.
+- Only manual screen-reader and real-device checks remain pending.

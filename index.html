@@ -3,118 +3,135 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="A simple project checklist that saves in your browser." />
+    <meta name="description" content="A private project checklist that stays in your browser." />
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="theme-color" content="#dde5df" />
     <title>Project Checklist</title>
     <link
       rel="icon"
       href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✅</text></svg>"
     />
+    <link
+      rel="preload"
+      href="/src/assets/fonts/atkinson-hyperlegible-next-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <script type="module" src="/src/main.js"></script>
   </head>
   <body>
     <main class="app">
-      <header class="app__header">
-        <h1>Project Checklist</h1>
-        <p class="app__subtitle">
-          Add tasks, check them off, and come back anytime — everything is saved in this browser.
-        </p>
-      </header>
+      <div class="app__rail">
+        <header class="app__header">
+          <h1>Project Checklist</h1>
+          <p class="app__subtitle">
+            Add tasks, check them off, and come back anytime. Everything stays in this browser.
+          </p>
+        </header>
 
-      <form id="task-form" class="task-form" autocomplete="off">
-        <label class="sr-only" for="task-input">New task</label>
-        <input
-          id="task-input"
-          name="task"
-          class="task-form__input"
-          type="text"
-          placeholder="Add a task and press Enter"
-          maxlength="200"
-          required
-        />
-        <button type="submit" class="btn btn--primary">Add task</button>
-      </form>
-
-      <div class="task-search" role="search" aria-label="Search tasks">
-        <label class="sr-only" for="task-search">Search tasks</label>
-        <input
-          id="task-search"
-          name="search"
-          class="task-search__input"
-          type="search"
-          placeholder="Search tasks"
-          autocomplete="off"
-          aria-controls="task-list"
-        />
-        <button
-          id="clear-search-btn"
-          type="button"
-          class="btn task-search__clear"
-          aria-label="Clear search"
-          hidden
-        >
-          Clear
-        </button>
-      </div>
-
-      <div id="task-filters" class="task-filters" role="group" aria-label="Filter tasks">
-        <button type="button" class="btn task-filters__btn" data-filter="all" aria-pressed="true">
-          All
-        </button>
-        <button type="button" class="btn task-filters__btn" data-filter="active" aria-pressed="false">
-          Active
-        </button>
-        <button type="button" class="btn task-filters__btn" data-filter="done" aria-pressed="false">
-          Done
-        </button>
-      </div>
-
-      <div id="task-progress" class="task-progress" hidden>
-        <progress
-          id="task-progress-bar"
-          class="task-progress__bar"
-          max="1"
-          value="0"
-          aria-label="Completed tasks"
-        ></progress>
-        <span id="task-progress-label" class="task-progress__label" aria-hidden="true">
-          0 of 0 done
-        </span>
-      </div>
-
-      <ul id="task-list" class="task-list" aria-label="Tasks"></ul>
-      <p id="remaining-count" class="task-summary"></p>
-      <p id="empty-state" class="empty-state">No tasks yet. Add your first one above.</p>
-
-      <footer class="app__footer">
-        <div class="data-actions">
-          <button id="export-btn" type="button" class="btn">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <path d="m7 10 5 5 5-5" />
-              <path d="M12 15V3" />
-            </svg>
-            Export
-          </button>
-          <button id="import-btn" type="button" class="btn">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <path d="m17 8-5-5-5 5" />
-              <path d="M12 3v12" />
-            </svg>
-            Import
-          </button>
-          <button id="clear-completed-btn" type="button" class="btn" disabled>
-            Clear completed
-          </button>
-          <input id="import-input" type="file" accept="application/json,.json" hidden />
+        <div class="app__rail-stats">
+          <div id="task-progress" class="task-progress" hidden>
+            <progress
+              id="task-progress-bar"
+              class="task-progress__bar"
+              max="1"
+              value="0"
+              aria-label="Completed tasks"
+            ></progress>
+            <span id="task-progress-label" class="task-progress__label" aria-hidden="true">
+              0 of 0 done
+            </span>
+          </div>
+          <p id="remaining-count" class="task-summary"></p>
         </div>
-        <div class="status-row">
-          <p id="status" class="status" role="status" aria-live="polite"></p>
-          <button id="undo-btn" type="button" class="btn status-row__undo" hidden>Undo</button>
+      </div>
+
+      <section class="app__work" aria-label="Checklist tasks">
+        <form id="task-form" class="task-form" autocomplete="off" novalidate>
+          <label class="sr-only" for="task-input">New task</label>
+          <div class="task-form__controls">
+            <input
+              id="task-input"
+              name="task"
+              class="task-form__input"
+              type="text"
+              placeholder="e.g. Draft launch email…"
+              maxlength="200"
+              required
+            />
+            <button type="submit" class="btn btn--primary">Add Task</button>
+          </div>
+          <p id="task-error" class="field-error" role="status" aria-live="polite" hidden></p>
+        </form>
+
+        <div class="task-search" role="search" aria-label="Search tasks">
+          <label class="sr-only" for="task-search">Search tasks</label>
+          <input
+            id="task-search"
+            name="search"
+            class="task-search__input"
+            type="search"
+            placeholder="Search tasks…"
+            autocomplete="off"
+            aria-controls="task-list"
+          />
+          <button
+            id="clear-search-btn"
+            type="button"
+            class="btn task-search__clear"
+            aria-label="Clear Search"
+            hidden
+          >
+            Clear
+          </button>
         </div>
-      </footer>
+
+        <div id="task-filters" class="task-filters" role="group" aria-label="Filter tasks">
+          <button type="button" class="btn task-filters__btn" data-filter="all" aria-pressed="true">
+            All
+          </button>
+          <button type="button" class="btn task-filters__btn" data-filter="active" aria-pressed="false">
+            Active
+          </button>
+          <button type="button" class="btn task-filters__btn" data-filter="done" aria-pressed="false">
+            Done
+          </button>
+        </div>
+
+        <ul id="task-list" class="task-list" aria-label="Tasks"></ul>
+        <p id="empty-state" class="empty-state">No tasks yet. Add your first one above.</p>
+
+        <footer class="app__footer">
+          <div class="data-actions">
+            <button id="export-btn" type="button" class="btn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M12 15V3" />
+              </svg>
+              Export
+            </button>
+            <button id="import-btn" type="button" class="btn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <path d="m17 8-5-5-5 5" />
+                <path d="M12 3v12" />
+              </svg>
+              Import
+            </button>
+            <button id="clear-completed-btn" type="button" class="btn" disabled>
+              Clear Completed
+            </button>
+            <input id="import-input" type="file" accept="application/json,.json" hidden />
+          </div>
+          <div class="status-row">
+            <p id="status" class="status" role="status" aria-live="polite"></p>
+            <button id="undo-btn" type="button" class="btn status-row__undo" hidden>Undo</button>
+          </div>
+        </footer>
+      </section>
     </main>
   </body>
 </html>

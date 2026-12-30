@@ -7,15 +7,16 @@
 - **Implementation:** all planned in-app features (including search, progress,
   and one-level undo), UI/accessibility work, and optimization are complete. No
   additional in-app features are scheduled.
-- **Verification:** `npm test` passes 85/85 unit tests (3 files);
-  `npm run test:e2e` passes 49/49 Playwright Chromium tests (12 specs) at the
+- **Verification:** `npm test` passes 86/86 unit tests (3 files);
+  `npm run test:e2e` passes 62/62 Playwright Chromium tests (13 specs) at the
   default root and with `BASE_PATH=/project-checklist/`; `npm run build`
   succeeds. The live site remains the earlier verified build (HTTP checks and
   48/48 live browser checks on 2026-12-30) until the next push to `main`; the
-  new local changes are verified by the test suite.
+  new local Field Ledger design, accessibility fixes, and OPT-07 changes are
+  verified by the test suite.
 - **Pending:** manual screen-reader and real-device checks (see `todo.md`).
 - **Related docs:** [README.md](README.md) covers usage and commands;
-  [changelog.md](changelog.md) records the optimization baseline and OPT-02..06
+  [changelog.md](changelog.md) records the optimization baseline and OPT-02..07
   results; [todo.md](todo.md) tracks remaining manual checks.
 
 ## What the program does
@@ -23,41 +24,47 @@
 A single-page checklist for work/project tasks that runs entirely in the browser —
 no account, server, or backend.
 
-- Add a task by typing and pressing Enter (or clicking **Add task**). Blank
-  submissions and tasks beyond the 1,000-task limit are rejected with an inline
-  error that is announced to assistive technology.
+- Add a task by typing and pressing Enter (or clicking **Add Task**). The form
+  is `novalidate`; blank submissions and tasks beyond the 1,000-task limit are
+  rejected with an inline, announced error in `#task-error` linked via
+  `aria-describedby` (the limit uses `1,000` formatting).
 - Edit task text in place with the per-row **Edit** button and inline Save/Cancel
-  editor. Enter saves, Escape cancels, and blank edits are rejected with an
-  announced error while staying in edit mode.
+  editor. Enter saves, Escape cancels (ignoring IME composition), and blank edits
+  show an inline, announced error and `aria-invalid` while staying in edit mode.
 - Check a task off, or delete it. Add, edit, delete, clear, import, and undo
-  results are announced through the status live region.
+  results are announced through the global status live region; field validation
+  errors use their own inline live regions.
 - Search tasks as you type with a labelled search field: case-insensitive,
-  trimmed substring matching combined with filters. `/` focuses search, Escape
-  clears a non-empty query, and a Clear button appears while the query is
-  non-empty. Search only changes visible rows; the full list stays in memory and
-  storage.
-- Filter tasks with native **All / Active / Done** buttons (`aria-pressed`).
-  Filtering and searching change only the visible rows; each filter has a
-  distinct empty state, and a non-matching search shows `No tasks match your
-  search.`.
+  trimmed substring matching combined with filters. Escape clears a non-empty
+  query, and a Clear button appears while the query is non-empty. There is no
+  `/` shortcut (WCAG 2.1.4). Search only changes visible rows; the full list
+  stays in memory and storage.
+- Filter tasks with native **All / Active / Done** buttons (`aria-pressed`). The
+  selected filter syncs to `?filter=active|done` (preserving base path/other
+  params) and restores on reload; search resets on reload. Filtering and
+  searching change only the visible rows; each filter has a distinct empty state,
+  and a non-matching search shows `No tasks match your search.`.
 - Show a visible remaining-task count (`N task(s) left`) and a native progress
   bar with `X of Y done`. Both use full-list counts regardless of active
   filter/search; progress is hidden when there are no tasks.
 - Undo a successful delete, clear completed, or import replace within 8 seconds
-  using the Undo button beside the status message. Only one level is kept in
-  memory and it is not persisted; other actions, storage sync, reload, or
-  closing the tab discard it. Filter/search changes keep it.
-- Clear completed tasks after confirmation, preserving active tasks and focusing
-  the input; the button is count-aware and disabled when nothing is completed.
-  The confirm copy is `Clear N completed task(s)?` (no "can't be undone" because
-  Undo is offered).
+  using the Undo button beside the status message. The timer pauses while the
+  status row is hovered or focused, and focus returns to the input if Undo
+  disappears while focused. Only one level is kept in memory and it is not
+  persisted; other actions, storage sync, reload, or closing the tab discard it.
+  Filter/search changes keep it.
+- Clear completed tasks with the Title Case **Clear Completed** button after
+  confirmation, preserving active tasks and focusing the input; the button is
+  count-aware and disabled when nothing is completed. The confirm copy is
+  `Clear N completed task(s)?` (no "can't be undone" because Undo is offered).
 - Auto-save tasks and their checked state in the browser (`localStorage`, key
   `project-checklist:v1`), so the list survives closing and reopening the page.
 - Keep other open tabs in sync through the browser's `storage` event.
 - **Export** the list to a JSON file (`project-checklist-YYYY-MM-DD.json`).
 - **Import** a previously exported JSON file, replacing the current list after a
-  confirmation prompt. Invalid, unsupported-version, too-many-tasks, or oversized
-  files are rejected with an inline message and leave the current list untouched.
+  confirmation prompt. Invalid, unsupported-version, too-many-tasks, or
+  oversized (over 1&nbsp;MiB) files are rejected with an error that explains what
+  to fix and leave the current list untouched.
 - If saved data is ever unreadable, back it up under
   `project-checklist:v1:backup` only when no backup exists (existing backups are
   preserved), and show an error rather than silently discarding it.
@@ -71,18 +78,24 @@ no account, server, or backend.
 - **Live deployment:** <https://toxicnl.github.io/my-project/> is served from
   the default project Pages URL under `/my-project/`; no custom domain is
   configured. Repository **Settings → Pages → Source** is **GitHub Actions**.
-- **Workflow:** `.github/workflows/deploy.yml` deploys on pushes to `main` and
-  manual `workflow_dispatch`: configures Pages, runs `npm ci`, builds with the
-  Pages base path supplied by `actions/configure-pages` as `BASE_PATH`, uploads
-  `dist/`, and deploys via the Pages actions. Successful runs: `52694497112`
-  (manual, `d4218c0`) and `52694917320` (push, `909228f`).
+- **Workflow:** `.github/workflows/deploy.yml` runs on pushes to `main`, pull
+  requests, and manual `workflow_dispatch`. A `verify` job runs `npm test`,
+  Playwright Chromium, and `npm run test:e2e` at both root and
+  `BASE_PATH=/project-checklist/`; the `deploy` job needs `verify`, skips pull
+  requests, configures Pages (`actions/configure-pages` supplies `BASE_PATH`),
+  runs `npm ci`, builds `dist/`, uploads it, and deploys via the Pages actions.
+  All actions are pinned to full commit SHAs, jobs have 15-minute timeouts, and
+  Node 24 is used. Successful runs: `52694497112` (manual, `d4218c0`) and
+  `52694917320` (push, `909228f`).
 - **Hosting paths:** root hosting (`/`) is the default locally; subpath project
   sites are supported through `BASE_PATH`. No SPA catch-all rewrite and no host
   config files (`_headers`/`_redirects`) are emitted.
 - **Private indexing:** `index.html` and `404.html` carry `robots: noindex`;
-  `robots.txt` uses `Disallow: /`. No canonical link, sitemap, or `Sitemap:`
-  line is added because the site is intentionally private. `noindex` and
-  `Disallow: /` discourage indexing but do not restrict access.
+  `robots.txt` uses `Disallow: /`. On a project subpath, `robots.txt` is not at
+  the origin root and crawlers may ignore it; the `noindex` meta remains
+  effective. No canonical link, sitemap, or `Sitemap:` line is added because the
+  site is intentionally private. `noindex` and `Disallow: /` discourage indexing
+  but do not restrict access.
 - **Verification (2026-12-30):** `/my-project` 301-redirects to `/my-project/`;
   the page and hashed assets under `/my-project/assets/...` return `200`;
   unknown paths return `404` with the static "Page not found" body and
@@ -99,66 +112,85 @@ no account, server, or backend.
 - **Response-header limits:** GitHub Pages sends HSTS automatically
   (`Strict-Transport-Security: max-age=31556952`) and `Cache-Control: max-age=600`
   for all responses, including assets. It does not send the preview CSP response
-  header, `X-Content-Type-Options` (`nosniff`), or `X-Frame-Options`, and it does
-  not support custom immutable caching. Production still receives the meta CSP
-  and static referrer policy. Full response-header parity requires a fronting
-  proxy/CDN and is out of scope.
+  header, `X-Content-Type-Options` (`nosniff`), `X-Frame-Options`,
+  `Permissions-Policy`, or COOP/CORP, and it does not support custom immutable
+  caching. Production still receives the meta CSP, `theme-color`, static
+  referrer policy, and the self-hosted font preload. Full response-header parity
+  requires a fronting proxy/CDN and is out of scope.
 - **Intentionally skipped for the private Pages deployment:** canonical link,
   `public/sitemap.xml`, `robots.txt` `Sitemap:` line, SPA catch-all rewrite, host
   config files, and full response-header parity without a proxying CDN.
 
 ## Accessibility and preview hardening
 
-- The task input, `.btn` controls, filter buttons, and inline editor use
-  `--control-border`/`--control-border-hover` (≥3:1 contrast), with selected
-  filter/primary actions using accent styles; lighter `--border` is decorative
-  only.
+- The Field Ledger design uses self-hosted Atkinson Hyperlegible Next (with OFL
+  license), a 232px pine rail plus paper work column (max 920px, sharp 8px sheet
+  radius, hard offset shadow), highlight-selected filters, a custom square
+  checkbox, native progress colors, and `content-visibility: auto` on task rows
+  (editing rows override to `visible`). Controls use `--control-border`/
+  `--control-border-hover` (≥3:1 contrast), inputs use `:focus-visible` outlines
+  (no `outline: none`), and `[aria-invalid="true"]` switches to danger styles;
+  lighter `--border` is decorative only. Touch controls use
+  `touch-action: manipulation` and an intentional tap highlight; fine pointers
+  get `overscroll-behavior: none`; headings/supporting text use `text-wrap:
+  balance`/`pretty`; counts use `tabular-nums`; `theme-color` matches the page
+  background.
 - Filter controls are native buttons in a `role="group"` labelled **Filter tasks**
   with `aria-pressed` selected state and keyboard operation. Search is a labelled
-  `type="search"` input; `#clear-search-btn` is hidden when empty and has
-  `aria-label="Clear search"`. The `/` shortcut focuses search only when focus is
-  not in an input/textarea/select/contenteditable and no modifier is held; Escape
-  clears a non-empty query. `#task-progress` uses native `<progress>` with DOM
-  `value`/`max` and an `aria-hidden` visible label, and is hidden when there are
-  no tasks; it is not a live region. `#undo-btn` has a contextual aria-label
-  (`Undo delete`, `Undo clear completed`, `Undo import`) and sits beside `#status`
-  outside the live region.
+  `type="search"` input (native cancel button hidden so only the custom **Clear**
+  button shows); `#clear-search-btn` is hidden when empty and has
+  `aria-label="Clear Search"`. There is no `/` shortcut (WCAG 2.1.4); Escape
+  clears a non-empty query (ignoring IME composition) and focuses search when
+  used there. `#task-progress` uses native `<progress>` with DOM `value`/`max`
+  and an `aria-hidden` visible label, and is hidden when there are no tasks; it
+  is not a live region. `#undo-btn` has a contextual aria-label (`Undo delete`,
+  `Undo clear completed`, `Undo import`) and sits beside `#status` outside the
+  live region.
 - Inline editing uses labels `Edit task: <text>`, `Save "<text>"`, and
-  `Cancel editing "<text>"`; Enter saves, Escape cancels, and blank edits show an
-  error status and `aria-invalid` while staying open. An editing row omits the
-  checkbox, Delete, and Edit controls so it cannot trigger them accidentally.
-  Editing that no longer matches the active filter/search removes its row and
-  moves focus to the next/previous visible Edit button or the task input.
-- `#status` is the single polite live region; errors persist and non-error
-  statuses auto-clear after 4 s. Undo statuses and the Undo button clear together
-  after 8 s (`UNDO_TIMEOUT_MS`). Delete/clear/import success copy includes
-  `Undo available.`; restore messages are `Task restored.`, `Restored N
-  completed task(s).`, and `Previous list restored.`. The remaining count and
-  progress label are plain visible text (not live regions).
-- Focus management: delete moves to the next/previous checkbox or the input;
-  toggle removes a row leaving the view and moves focus to the next/previous
-  visible checkbox or input; clear focuses the input; edit restores focus to
-  Edit; undo focuses the task input; disabling Clear completed while focused
-  moves focus to the input.
+  `Cancel editing "<text>"`; the input has `name="edit-task"`, Enter saves,
+  Escape cancels (unless composing), and blank edits show an inline
+  `.task__editor-error` and `aria-invalid` while staying open. An editing row
+  omits the checkbox, Delete, and Edit controls so it cannot trigger them
+  accidentally. Editing that no longer matches the active filter/search removes
+  its row and uses `focusAdjacentRow(row, ".task__edit")` (skipping editing rows)
+  to focus the next/previous visible Edit button or the task input.
+- Add-form errors render inline in `#task-error` (with `aria-describedby` on
+  `#task-input`); the form uses `novalidate`. `#status` remains the global polite
+  live region; field errors have their own inline live regions and are not
+  duplicated in `#status`. Errors persist and non-error statuses auto-clear after
+  4 s. Undo statuses and the Undo button clear together after 8 s
+  (`UNDO_TIMEOUT_MS`), pausing while `.status-row` is hovered or focused; if
+  focus was inside `.status-row`, clearing moves it to `#task-input`.
+  Delete/clear/import success copy includes `Undo available.`; restore messages
+  are `Task restored.`, `Restored N completed task(s).`, and `Previous list
+  restored.`. The remaining count and progress label are plain visible text (not
+  live regions).
+- Focus management uses shared `focusAdjacentRow(row, selector)` for delete,
+  toggle, and edit leaving a view: later siblings, then earlier siblings
+  (skipping editing rows that lack the requested control), then `#task-input`.
+  Clear focuses the input; edit restores focus to Edit; undo focuses the task
+  input; disabling Clear Completed while focused moves focus to the input.
 - Initial focus stays on the document (no `autofocus`), so the first Tab reaches
   the task input.
 - Buttons, filter controls, Edit/Delete, labels, editor controls, task/search
-  inputs, visible Clear search, and visible Undo meet 44 px targets (48 px on
-  coarse pointers); disabled Clear completed stays readable without opacity
+  inputs, visible Clear Search, and visible Undo meet 44 px targets (48 px on
+  coarse pointers); disabled Clear Completed stays readable without opacity
   dimming; motion respects `prefers-reduced-motion`.
-- `npm run preview` serves real 404s, sends CSP and security headers, caches
-  `/assets/*` immutably, and serves HTML with `no-cache`. The CSP allows
-  same-origin scripts and styles only: no inline scripts/styles/handlers or
-  external CDNs, and `data:` URLs only for images. `npm run dev` does not apply
-  these rules.
-- `preview-hardening.js` is the source of truth for the CSP directives and
-  base-path/CSP/preview helpers. The build injects a CSP meta tag (without
-  `frame-ancestors`) and rewrites the base placeholder in `404.html`; the
-  preview server adds the full header policy and base-aware routing.
+- `npm run preview` serves real 404s, sends security headers (CSP,
+  `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`,
+  `Permissions-Policy`, COOP, CORP), caches `/assets/*` (including the hashed
+  font) immutably, and serves HTML with `no-cache`. The CSP allows same-origin
+  scripts, styles, and fonts only: no inline scripts/styles/handlers or external
+  CDNs, and `data:` URLs only for images (favicon and checkbox check). `npm run
+  dev` does not apply these rules.
+- `preview-hardening.js` is the source of truth for the CSP directives, header
+  constants, and base-path/CSP/preview helpers. The build injects a CSP meta tag
+  (without `frame-ancestors`) and rewrites the base placeholder in `404.html`;
+  the preview server adds the full header policy and base-aware routing.
 - `vite preview` is not a production server. GitHub Pages provides HSTS
   automatically, but not the preview CSP response header, `nosniff`,
-  `X-Frame-Options`, or immutable `/assets/*` caching; full header parity needs
-  a fronting proxy/CDN.
+  `X-Frame-Options`, `Permissions-Policy`, COOP/CORP, or immutable `/assets/*`
+  caching; full header parity needs a fronting proxy/CDN.
 
 ## Data conventions
 
@@ -176,16 +208,20 @@ no account, server, or backend.
 - `filterTasks(tasks, filter, query)` returns a filtered array for `all`,
   `active`, or `done` combined with optional trimmed case-insensitive substring
   search, without mutating the full `tasks` array. `matchesTask(task, filter,
-  query)` applies the same rules to one task. The active filter (`all` default)
-  and search query (`""` default) are derived UI state, not persisted, and reset
-  on reload.
+  query)` applies the same rules to one task. The active filter starts from
+  `?filter=active|done` (invalid/absent → `all`), is synced with
+  `history.replaceState` (preserving base path/other params; `all` removes the
+  param), and responds to `popstate`. The search query (`""` default) stays in
+  memory and resets on reload.
 - `getTaskStats(tasks)` returns `{ total, completed, remaining }` in one pass;
   `countRemaining(tasks)` counts all incomplete tasks regardless of active
   filter/search; `setTaskDone(tasks, id, done)` immutably updates a task or
   returns `null` for invalid/unknown input; `removeCompleted(tasks)` returns a
   new array containing only incomplete tasks.
 - Progress uses full-list `getTaskStats` counts; undo snapshots (`pendingUndo`)
-  are in-memory one-level task arrays for 8 seconds and are never stored.
+  are in-memory one-level task arrays for 8 seconds (paused while the status row
+  is hovered/focused) and are never stored. Import error copy explains the fix
+  and uses `1&nbsp;MiB` for the size limit.
 - Unreadable data is backed up to `project-checklist:v1:backup` only if no backup
   exists; an existing backup is preserved (first backup wins).
 - Bump or version the storage key if the task shape changes.
@@ -194,24 +230,25 @@ no account, server, or backend.
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Page shell, all element IDs, search/filter/progress/undo controls, and static meta tags |
-| `src/main.js` | DOM wiring, rendering, editing, search, filters, counts, progress, undo, events, status messages, tab sync |
+| `index.html` | Field Ledger page shell, all element IDs, search/filter/progress/undo controls, inline error regions, font preload, and static meta tags |
+| `src/main.js` | DOM wiring, rendering, editing, search, filters, URL sync, counts, progress, undo, events, status messages, tab sync |
 | `src/tasks.js` | Pure task rules: create, validate, add-error classification, update/filter/search/stats/set-done/count/remove helpers, import/export payloads |
 | `src/storage.js` | Load, save, and backup tasks in injected storage |
-| `src/style.css` | Styling (single stylesheet, ≥3:1 control borders, search/progress/editor/filter/count/undo/disabled styles, reduced-motion support) |
+| `src/style.css` | Field Ledger stylesheet (self-hosted font, ≥3:1 control borders, custom checkbox, rail/work layout, search/progress/editor/filter/count/undo/disabled styles, touch/overscroll, reduced-motion support) |
+| `src/assets/fonts/` | Self-hosted Atkinson Hyperlegible Next WOFF2 and OFL license |
 | `tests/tasks.test.js` | Unit tests for task rules, helper functions, add validation, and import validation |
 | `tests/storage.test.js` | Unit tests for storage load/save/backup behavior |
-| `tests/preview-hardening.test.js` | Unit tests for base paths, CSP/preview helpers, and private indexing files |
-| `e2e/` | 12 Playwright specs covering keyboard, editing, counts, clearing, filters, search/progress/undo, persistence, import/export, preview hardening, styles, responsive UX, and deployment files |
+| `tests/preview-hardening.test.js` | Unit tests for base paths, CSP/security-header/preview helpers, and private indexing files |
+| `e2e/` | 13 Playwright specs covering keyboard, editing, counts, clearing, filters, search/progress/undo, regressions, persistence, import/export, preview hardening, styles, responsive UX, and deployment files |
 | `playwright.config.js` | Chromium E2E config; builds fresh preview on port 4174 with optional `BASE_PATH` |
 | `public/robots.txt` | Copied to the build root; private indexing (`Disallow: /`) |
 | `public/404.html` | Static not-found page, copied to the build root; base-aware home link |
-| `preview-hardening.js` | Shared base/CSP/preview helpers and the preview hardening plugin |
+| `preview-hardening.js` | Shared base/CSP/security-header/preview helpers and the preview hardening plugin |
 | `vite.config.js` | Sets `base` from `BASE_PATH`, registers preview hardening, scopes Vitest |
-| `.github/workflows/deploy.yml` | GitHub Pages build and deployment workflow |
-| `package.json` | Scripts and dev dependencies (Playwright, Vite, Vitest) |
+| `.github/workflows/deploy.yml` | GitHub Pages verify-then-deploy workflow with pinned actions, Node 24, and timeouts |
+| `package.json` | Scripts, dev dependencies (Playwright, Vite, Vitest), and Node engines `^22.12.0 || >=24.0.0` |
 | `.gitignore` | Ignores `node_modules/`, `dist/`, local files, and Playwright output |
-| `changelog.md` | Optimization baseline and OPT-02..06 results |
+| `changelog.md` | Optimization baseline and OPT-02..07 results |
 | `README.md` | User-facing overview, usage, commands, and deployment notes |
 | `todo.md` | Completed backlog record and remaining manual checks |
 | `AGENTS.md` | Repository conventions for future agents |
@@ -248,12 +285,15 @@ PowerShell, set `$env:BASE_PATH = '/project-checklist/'` first.
 ## Performance
 
 Optimization work is complete. See [changelog.md](changelog.md) for the baseline
-and OPT-02..06 measurements. Inline-edit open time dropped from ~44 ms to
+and OPT-02..07 measurements. Inline-edit open time dropped from ~44 ms to
 ~2.2 ms (~95% faster) by replacing only the affected row instead of re-rendering
 the full list. In OPT-06, search input events took 1.4 ms for a narrow query and
 7.3–7.6 ms for a worst-case all-match query over 1,000 tasks, in line with
 filter rendering (~8 ms); undo restore of a 1,000-task list took 41.6–44.8 ms.
-Final asset sizes and test counts are recorded there as well.
+In OPT-07, the Field Ledger redesign added a 33.99 KB self-hosted font and
+`content-visibility: auto`; on a 1,000-task preview, median load wall time was
+~177 ms, narrow search ~2.2 ms, all-match search ~8.2 ms, and first toggle
+~1.3 ms. Final asset sizes and test counts are recorded there as well.
 
 ## Remaining work
 

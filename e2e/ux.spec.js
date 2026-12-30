@@ -123,7 +123,9 @@ test("status messages wrap within the viewport at 320px", async ({ page }) => {
   });
 
   const status = page.locator("#status");
-  await expect(status).toHaveText("That checklist export uses a version this app doesn't support.");
+  await expect(status).toHaveText(
+    "That checklist export uses a version this app doesn't support. Export a fresh file from this app.",
+  );
   await expect(status).toHaveAttribute("data-tone", "error");
 
   const layout = await page.evaluate(() => {

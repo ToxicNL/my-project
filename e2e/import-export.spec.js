@@ -61,12 +61,13 @@ test("rejected imports keep existing tasks", async ({ page }) => {
     {
       name: "invalid.json",
       buffer: Buffer.from("{not json"),
-      message: "That file isn't valid JSON.",
+      message: "That file isn't valid JSON. Choose a JSON checklist export.",
     },
     {
       name: "unsupported.json",
       buffer: Buffer.from(JSON.stringify({ version: 2, tasks: [] })),
-      message: "That checklist export uses a version this app doesn't support.",
+      message:
+        "That checklist export uses a version this app doesn't support. Export a fresh file from this app.",
     },
     {
       name: "too-many.json",
@@ -76,17 +77,17 @@ test("rejected imports keep existing tasks", async ({ page }) => {
           tasks: Array.from({ length: 1001 }, () => ({ text: "Task", done: false })),
         }),
       ),
-      message: "That checklist has too many tasks. Imports must contain 1000 tasks or fewer.",
+      message: "That checklist has too many tasks. Imports must contain 1,000 tasks or fewer.",
     },
     {
       name: "invalid-shape.json",
       buffer: Buffer.from(JSON.stringify({ tasks: "nope" })),
-      message: "That file doesn't look like a checklist export.",
+      message: "That file doesn't look like a checklist export. Choose a JSON file exported from this app.",
     },
     {
       name: "oversized.json",
       buffer: Buffer.alloc(1024 * 1024 + 1, 0x61),
-      message: "That file is too large. Imports must be 1 MB or smaller.",
+      message: "That file is too large. Imports must be 1\u00a0MiB or smaller.",
     },
   ];
 

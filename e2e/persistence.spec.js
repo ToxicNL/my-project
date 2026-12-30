@@ -47,8 +47,9 @@ test("1000-task cap blocks adding without changing storage", async ({ page }) =>
   const input = page.locator("#task-input");
   await input.fill("Over the limit");
   await input.press("Enter");
-  await expect(page.locator("#status")).toContainText("You've reached the limit of 1000 tasks.");
-  await expect(page.locator("#status")).toHaveAttribute("data-tone", "error");
+  await expect(page.locator("#task-error")).toContainText("You've reached the limit of 1,000 tasks.");
+  await expect(page.locator("#task-error")).toBeVisible();
+  await expect(page.locator("#status")).toHaveText("");
   await expect(page.locator(".task")).toHaveCount(1000);
   expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).length, STORAGE_KEY)).toBe(1000);
 });
@@ -68,14 +69,14 @@ test("storage write failures keep the error status visible", async ({ page }) =>
   await input.press("Enter");
   await expect(page.locator(".task")).toHaveCount(1);
   await expect(page.locator("#status")).toHaveText(
-    "Couldn't save to this browser's storage. Changes may be lost on reload.",
+    "Couldn't save to this browser's storage. Changes may be lost on reload. Export a copy before closing this tab.",
   );
   await expect(page.locator("#status")).toHaveAttribute("data-tone", "error");
 
   await page.getByRole("button", { name: 'Delete "Unsaved"' }).click();
   await expect(page.locator(".task")).toHaveCount(0);
   await expect(page.locator("#status")).toHaveText(
-    "Couldn't save to this browser's storage. Changes may be lost on reload.",
+    "Couldn't save to this browser's storage. Changes may be lost on reload. Export a copy before closing this tab.",
   );
   await expect(page.locator("#status")).toHaveAttribute("data-tone", "error");
 });

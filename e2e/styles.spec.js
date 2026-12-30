@@ -60,8 +60,8 @@ test("color tokens meet contrast requirements", async ({ page }) => {
         placeholderColor: getComputedStyle(element, "::placeholder").color,
       };
     });
-    expect(inputStyle.borderColor).toBe("rgb(118, 130, 148)");
-    expect(inputStyle.placeholderColor).toBe("rgb(104, 112, 131)");
+    expect(inputStyle.borderColor).toBe("rgb(111, 125, 117)");
+    expect(inputStyle.placeholderColor).toBe("rgb(86, 100, 92)");
   }
 });
 
@@ -75,10 +75,10 @@ test("primary controls meet 44px target sizes on desktop", async ({ page }) => {
 
   const search = page.locator("#task-search");
   await search.fill("task");
-  const clearSearch = page.getByRole("button", { name: "Clear search" });
+  const clearSearch = page.getByRole("button", { name: "Clear Search" });
   const targets = [
     input,
-    page.getByRole("button", { name: "Add task", exact: true }),
+    page.getByRole("button", { name: "Add Task", exact: true }),
     search,
     clearSearch,
     page.getByRole("button", { name: "All", exact: true }),
@@ -137,10 +137,10 @@ test("touch targets meet 48px sizes on coarse pointers", async ({ browser }) => 
   await page.locator("#task-input").press("Enter");
   const search = page.locator("#task-search");
   await search.fill("touch");
-  const clearSearch = page.getByRole("button", { name: "Clear search" });
+  const clearSearch = page.getByRole("button", { name: "Clear Search" });
   const normalTargets = [
     page.locator("#task-input"),
-    page.getByRole("button", { name: "Add task", exact: true }),
+    page.getByRole("button", { name: "Add Task", exact: true }),
     search,
     clearSearch,
     page.getByRole("button", { name: "All", exact: true }),
@@ -197,7 +197,7 @@ test("keyboard focus-visible outlines appear on filter and edit buttons", async 
     const style = getComputedStyle(element);
     return { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor };
   });
-  expect(filterOutline).toEqual({ style: "solid", width: "2px", color: "rgb(37, 99, 235)" });
+  expect(filterOutline).toEqual({ style: "solid", width: "2px", color: "rgb(30, 90, 72)" });
 
   for (let index = 0; index < 10; index++) {
     const isEditFocused = await page.evaluate(() =>
@@ -212,7 +212,7 @@ test("keyboard focus-visible outlines appear on filter and edit buttons", async 
     const style = getComputedStyle(element);
     return { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor };
   });
-  expect(editOutline).toEqual({ style: "solid", width: "2px", color: "rgb(37, 99, 235)" });
+  expect(editOutline).toEqual({ style: "solid", width: "2px", color: "rgb(30, 90, 72)" });
 });
 
 test("reduced motion removes transitions", async ({ page }) => {

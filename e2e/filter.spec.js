@@ -196,12 +196,14 @@ test("edit, delete, import, clear, storage sync, and reload respect the active f
   await expect(page.getByRole("checkbox", { name: "Synced done" })).toHaveCount(0);
   await expect(emptyState).toHaveText("No completed tasks yet.");
 
+  await expect(page).toHaveURL(/\?filter=done$/);
   await page.reload();
-  await expect(group.getByRole("button", { name: "All", exact: true })).toHaveAttribute(
+  await expect(group.getByRole("button", { name: "Done", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await expect(page.locator(".task")).toHaveCount(2);
-  await expect(page.getByRole("checkbox", { name: "Imported active" })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Synced done" })).toBeVisible();
+  await expect(emptyState).toHaveText("No completed tasks yet.");
+  await expect(page.locator(".task")).toHaveCount(0);
+  const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORAGE_KEY);
+  expect(stored.map((task) => task.text)).toEqual(["Imported active", "Synced done"]);
 });

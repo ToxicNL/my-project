@@ -19,6 +19,9 @@ export const CONTENT_SECURITY_POLICY_DIRECTIVES = [
 export const CONTENT_SECURITY_POLICY_META = CONTENT_SECURITY_POLICY_DIRECTIVES.join("; ");
 export const CONTENT_SECURITY_POLICY = `${CONTENT_SECURITY_POLICY_META}; frame-ancestors 'none'`;
 export const REFERRER_POLICY = "strict-origin-when-cross-origin";
+export const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+export const CROSS_ORIGIN_OPENER_POLICY = "same-origin";
+export const CROSS_ORIGIN_RESOURCE_POLICY = "same-origin";
 
 const FALLBACK_NOT_FOUND_HTML = `<!doctype html>
 <html lang="en">
@@ -166,6 +169,9 @@ function applySecurityHeaders(res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", REFERRER_POLICY);
   res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Permissions-Policy", PERMISSIONS_POLICY);
+  res.setHeader("Cross-Origin-Opener-Policy", CROSS_ORIGIN_OPENER_POLICY);
+  res.setHeader("Cross-Origin-Resource-Policy", CROSS_ORIGIN_RESOURCE_POLICY);
 }
 
 function getPathname(rawUrl) {

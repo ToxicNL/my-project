@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 const STORAGE_KEY = "project-checklist:v1";
 const SAVE_ERROR =
-  "Couldn't save to this browser's storage. Changes may be lost on reload.";
+  "Couldn't save to this browser's storage. Changes may be lost on reload. Export a copy before closing this tab.";
 
 async function addTask(page, text) {
   await page.locator("#task-input").fill(text);
@@ -26,7 +26,7 @@ test("search filters live, combines with filters, and supports shortcuts and emp
 }) => {
   await page.goto("./");
   const search = page.locator("#task-search");
-  const clearSearch = page.getByRole("button", { name: "Clear search" });
+  const clearSearch = page.getByRole("button", { name: "Clear Search" });
   const emptyState = page.locator("#empty-state");
 
   for (const text of ["Write report", "Buy milk", "Read report"]) {
@@ -73,7 +73,10 @@ test("search filters live, combines with filters, and supports shortcuts and emp
 
   await page.locator("#task-input").blur();
   await page.keyboard.press("/");
-  await expect(search).toBeFocused();
+  await expect(search).not.toBeFocused();
+  await expect(page.locator("#task-input")).not.toBeFocused();
+
+  await search.focus();
   await page.keyboard.type("milk");
   await expect(search).toHaveValue("milk");
   await expect(page.locator(".task")).toHaveCount(1);
@@ -87,13 +90,16 @@ test("search filters live, combines with filters, and supports shortcuts and emp
 
   await search.fill("milk");
   await group.getByRole("button", { name: "Active", exact: true }).click();
+  await expect(page).toHaveURL(/\?filter=active$/);
   await page.reload();
   await expect(search).toHaveValue("");
-  await expect(group.getByRole("button", { name: "All", exact: true })).toHaveAttribute(
+  await expect(group.getByRole("button", { name: "Active", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await expect(page.locator(".task")).toHaveCount(3);
+  await expect(page.locator(".task")).toHaveCount(2);
+  await expect(page.getByRole("checkbox", { name: "Write report" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Buy milk" })).toBeVisible();
 });
 
 test("search combines with add, toggle, and edit mutations", async ({ page }) => {
@@ -279,7 +285,7 @@ test("undo restores cleared tasks and an imported-over list", async ({ page }) =
   await expect(page.locator("#status")).toHaveText("Restored 2 completed tasks.");
   await expect(clearUndo).toBeHidden();
   await expect(input).toBeFocused();
-  await expect(page.locator("#clear-completed-btn")).toHaveText("Clear completed (2)");
+  await expect(page.locator("#clear-completed-btn")).toHaveText("Clear Completed (2)");
   await expect(page.locator("#task-progress-label")).toHaveText("2 of 3 done");
 
   await addTask(page, "Existing one");
@@ -361,7 +367,9 @@ test("undo expires after 8 seconds, is one level deep, and clears on other actio
     mimeType: "application/json",
     buffer: Buffer.from("{not json"),
   });
-  await expect(page.locator("#status")).toHaveText("That file isn't valid JSON.");
+  await expect(page.locator("#status")).toHaveText(
+    "That file isn't valid JSON. Choose a JSON checklist export.",
+  );
   await expect(page.locator("#status")).toHaveAttribute("data-tone", "error");
   await expect(undo).toBeHidden();
 });

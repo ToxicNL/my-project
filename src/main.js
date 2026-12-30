@@ -24,14 +24,21 @@ import {
 
 const STATUS_TIMEOUT_MS = 4000;
 const UNDO_TIMEOUT_MS = 8000;
+const NUMBER_FORMAT = new Intl.NumberFormat("en-US");
+const LOCAL_DATE_FORMAT = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 const SAVE_ERROR_MESSAGE =
-  "Couldn't save to this browser's storage. Changes may be lost on reload.";
+  "Couldn't save to this browser's storage. Changes may be lost on reload. Export a copy before closing this tab.";
 const EMPTY_TASK_MESSAGE = "Enter a task name. Blank tasks aren't added.";
 const EMPTY_EDIT_MESSAGE = "Enter a task name. Blank edits aren't saved.";
-const TASK_LIMIT_MESSAGE = `You've reached the limit of ${MAX_TASKS} tasks. Delete a task before adding another.`;
+const TASK_LIMIT_MESSAGE = `You've reached the limit of ${NUMBER_FORMAT.format(MAX_TASKS)} tasks. Delete a task before adding another.`;
 
 const form = document.querySelector("#task-form");
 const input = document.querySelector("#task-input");
+const taskError = document.querySelector("#task-error");
 const list = document.querySelector("#task-list");
 const emptyState = document.querySelector("#empty-state");
 const exportBtn = document.querySelector("#export-btn");
@@ -39,6 +46,7 @@ const importBtn = document.querySelector("#import-btn");
 const clearCompletedBtn = document.querySelector("#clear-completed-btn");
 const importInput = document.querySelector("#import-input");
 const statusEl = document.querySelector("#status");
+const statusRow = document.querySelector(".status-row");
 const remainingCountEl = document.querySelector("#remaining-count");
 const filterBar = document.querySelector("#task-filters");
 const filterButtons = [...filterBar.querySelectorAll("[data-filter]")];
@@ -53,15 +61,19 @@ const storage = getStorage();
 const loaded = loadTasks(storage);
 let tasks = loaded.tasks;
 let editingId = null;
-let activeFilter = "all";
+let activeFilter = getFilterFromUrl();
 let searchQuery = "";
 let pendingUndo = null;
+let undoPaused = false;
+let undoTimeLeft = UNDO_TIMEOUT_MS;
+let undoStartedAt = 0;
 let statusTimer;
 let undoTimer;
 
 init();
 
 function init() {
+  updateFilterControls();
   updateSearchControls();
   renderTasks();
   reportLoadIssue();
@@ -77,13 +89,17 @@ function init() {
   searchInput.addEventListener("input", handleSearchInput);
   searchInput.addEventListener("keydown", handleSearchKeydown);
   clearSearchBtn.addEventListener("click", handleClearSearch);
-  document.addEventListener("keydown", handleGlobalKeydown);
   filterBar.addEventListener("click", handleFilterClick);
   exportBtn.addEventListener("click", handleExport);
   importBtn.addEventListener("click", () => importInput.click());
   clearCompletedBtn.addEventListener("click", handleClearCompleted);
   undoBtn.addEventListener("click", handleUndo);
+  statusRow.addEventListener("pointerenter", pauseUndoTimer);
+  statusRow.addEventListener("pointerleave", resumeUndoTimer);
+  statusRow.addEventListener("focusin", pauseUndoTimer);
+  statusRow.addEventListener("focusout", handleStatusFocusOut);
   importInput.addEventListener("change", handleImport);
+  window.addEventListener("popstate", handleFilterPopstate);
   window.addEventListener("storage", handleStorageSync);
 }
 
@@ -92,11 +108,14 @@ function init() {
 function handleAdd(event) {
   event.preventDefault();
 
-  input.removeAttribute("aria-invalid");
+  clearFieldError(taskError, input);
   const addError = getAddTaskError(input.value, tasks.length);
   if (addError) {
-    if (addError === "empty") input.setAttribute("aria-invalid", "true");
-    showStatus(addError === "empty" ? EMPTY_TASK_MESSAGE : TASK_LIMIT_MESSAGE, "error");
+    showFieldError(
+      taskError,
+      input,
+      addError === "empty" ? EMPTY_TASK_MESSAGE : TASK_LIMIT_MESSAGE,
+    );
     input.focus();
     return;
   }
@@ -120,7 +139,7 @@ function handleAdd(event) {
 }
 
 function handleInput() {
-  input.removeAttribute("aria-invalid");
+  clearFieldError(taskError, input);
   if (statusEl.textContent === EMPTY_TASK_MESSAGE) clearStatus();
 }
 
@@ -138,18 +157,15 @@ function handleToggle(event) {
 
   const updatedTask = updated.find((item) => item.id === task.id);
   const stillVisible = matchesTask(updatedTask, activeFilter, searchQuery);
-  const nextRow = row.nextElementSibling || row.previousElementSibling;
   const hadFocus = row.contains(document.activeElement);
 
   tasks = updated;
   clearStatus();
 
   if (!stillVisible) {
+    if (hadFocus) focusAdjacentRow(row, ".task__checkbox");
     row.remove();
     updateEmptyState();
-    if (hadFocus) {
-      (nextRow?.querySelector(".task__checkbox") ?? input)?.focus();
-    }
   } else {
     row.classList.toggle("task--done", done);
     updateEmptyState();
@@ -164,18 +180,15 @@ function handleDelete(event) {
 
   const row = button.closest(".task");
   const id = row.dataset.id;
-  const nextRow = row.nextElementSibling || row.previousElementSibling;
   const snapshot = tasks;
 
   tasks = tasks.filter((item) => item.id !== id);
   clearStatus();
   const saved = saveTasks();
 
+  focusAdjacentRow(row, ".task__checkbox");
   row.remove();
   updateEmptyState();
-
-  const focusTarget = nextRow ? nextRow.querySelector(".task__checkbox") : input;
-  focusTarget?.focus();
 
   if (saved) {
     showUndoStatus(
@@ -195,6 +208,7 @@ function handleFilterClick(event) {
 
   activeFilter = button.dataset.filter;
   editingId = null;
+  syncFilterToUrl();
   updateFilterControls();
   renderTasks();
 }
@@ -203,6 +217,28 @@ function updateFilterControls() {
   for (const button of filterButtons) {
     button.setAttribute("aria-pressed", String(button.dataset.filter === activeFilter));
   }
+}
+
+function getFilterFromUrl() {
+  const value = new URLSearchParams(window.location.search).get("filter");
+  return value === "active" || value === "done" ? value : "all";
+}
+
+function syncFilterToUrl() {
+  const url = new URL(window.location.href);
+  if (activeFilter === "all") url.searchParams.delete("filter");
+  else url.searchParams.set("filter", activeFilter);
+  window.history.replaceState(null, "", url);
+}
+
+function handleFilterPopstate() {
+  const nextFilter = getFilterFromUrl();
+  if (nextFilter === activeFilter) return;
+
+  activeFilter = nextFilter;
+  editingId = null;
+  updateFilterControls();
+  renderTasks();
 }
 
 /* ---------- Search ---------- */
@@ -215,6 +251,7 @@ function handleSearchInput() {
 }
 
 function handleSearchKeydown(event) {
+  if (event.isComposing || event.keyCode === 229) return;
   if (event.key !== "Escape" || searchInput.value === "") return;
   event.preventDefault();
   clearSearch();
@@ -240,26 +277,6 @@ function clearSearch() {
 
 function updateSearchControls() {
   clearSearchBtn.hidden = searchQuery.length === 0;
-}
-
-function handleGlobalKeydown(event) {
-  if (event.defaultPrevented || event.key !== "/") return;
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
-  if (isEditableTarget(event.target)) return;
-
-  event.preventDefault();
-  searchInput.focus();
-}
-
-function isEditableTarget(target) {
-  if (!(target instanceof Element)) return false;
-  const tag = target.tagName;
-  return (
-    tag === "INPUT" ||
-    tag === "TEXTAREA" ||
-    tag === "SELECT" ||
-    target.isContentEditable
-  );
 }
 
 function handleClearCompleted() {
@@ -307,20 +324,18 @@ function handleEditSubmit(event) {
   const row = editor.closest(".task");
   const id = row.dataset.id;
   const editInput = editor.querySelector(".task__editor-input");
+  const editError = editor.querySelector(".task__editor-error");
   const updated = updateTaskText(tasks, id, editInput.value);
   if (!updated) {
-    editInput.setAttribute("aria-invalid", "true");
-    showStatus(EMPTY_EDIT_MESSAGE, "error");
+    showFieldError(editError, editInput, EMPTY_EDIT_MESSAGE);
     editInput.focus();
     return;
   }
 
   const updatedTask = updated.find((task) => task.id === id);
   const stillVisible = matchesTask(updatedTask, activeFilter, searchQuery);
-  const nextRow = row.nextElementSibling || row.previousElementSibling;
   tasks = updated;
   editingId = null;
-  if (statusEl.textContent === EMPTY_EDIT_MESSAGE) clearStatus();
   clearPendingUndo();
   const saved = saveTasks();
 
@@ -330,9 +345,9 @@ function handleEditSubmit(event) {
     updateEmptyState();
     newRow.querySelector(".task__edit")?.focus();
   } else {
+    focusAdjacentRow(row, ".task__edit");
     row.remove();
     updateEmptyState();
-    (nextRow?.querySelector(".task__edit") ?? input)?.focus();
   }
 
   if (saved) showStatus("Task updated.", "success");
@@ -342,7 +357,6 @@ function openEdit(id) {
   const task = tasks.find((item) => item.id === id);
   if (!task) return;
 
-  if (statusEl.textContent === EMPTY_EDIT_MESSAGE) clearStatus();
   if (editingId !== null && editingId !== id) {
     const previousTask = tasks.find((item) => item.id === editingId);
     editingId = null;
@@ -360,12 +374,12 @@ function cancelEdit(id) {
   if (!task) return;
 
   editingId = null;
-  if (statusEl.textContent === EMPTY_EDIT_MESSAGE) clearStatus();
   replaceTaskRow(task);
   findRow(id)?.querySelector(".task__edit")?.focus();
 }
 
 function handleEditKeydown(event) {
+  if (event.isComposing || event.keyCode === 229) return;
   if (event.key !== "Escape") return;
 
   const editor = event.target.closest(".task__editor");
@@ -378,12 +392,51 @@ function handleEditInput(event) {
   const editInput = event.target.closest(".task__editor-input");
   if (!editInput) return;
 
-  editInput.removeAttribute("aria-invalid");
+  const editError = editInput.closest(".task__editor")?.querySelector(".task__editor-error");
+  if (editError) clearFieldError(editError, editInput);
   if (statusEl.textContent === EMPTY_EDIT_MESSAGE) clearStatus();
 }
 
 function findRow(id) {
   return Array.from(list.querySelectorAll(".task")).find((row) => row.dataset.id === id);
+}
+
+function focusAdjacentRow(row, selector) {
+  let sibling = row.nextElementSibling;
+  while (sibling) {
+    const control = sibling.querySelector(selector);
+    if (control) {
+      control.focus();
+      return;
+    }
+    sibling = sibling.nextElementSibling;
+  }
+
+  sibling = row.previousElementSibling;
+  while (sibling) {
+    const control = sibling.querySelector(selector);
+    if (control) {
+      control.focus();
+      return;
+    }
+    sibling = sibling.previousElementSibling;
+  }
+
+  input.focus();
+}
+
+function showFieldError(errorEl, field, message) {
+  field.setAttribute("aria-invalid", "true");
+  field.setAttribute("aria-describedby", errorEl.id);
+  errorEl.textContent = message;
+  errorEl.hidden = false;
+}
+
+function clearFieldError(errorEl, field) {
+  field.removeAttribute("aria-invalid");
+  field.removeAttribute("aria-describedby");
+  errorEl.textContent = "";
+  errorEl.hidden = true;
 }
 
 function replaceTaskRow(task) {
@@ -418,11 +471,23 @@ function buildTaskElement(task) {
 
     const editInput = document.createElement("input");
     editInput.id = `edit-${task.id}`;
+    editInput.name = "edit-task";
     editInput.type = "text";
     editInput.className = "task__editor-input";
     editInput.value = task.text;
     editInput.maxLength = MAX_TASK_LENGTH;
     editInput.setAttribute("autocomplete", "off");
+
+    const editError = document.createElement("p");
+    editError.id = `edit-error-${task.id}`;
+    editError.className = "field-error task__editor-error";
+    editError.setAttribute("role", "status");
+    editError.setAttribute("aria-live", "polite");
+    editError.hidden = true;
+
+    const editField = document.createElement("div");
+    editField.className = "task__editor-field";
+    editField.append(editInput, editError);
 
     const saveBtn = document.createElement("button");
     saveBtn.type = "submit";
@@ -436,7 +501,7 @@ function buildTaskElement(task) {
     cancelBtn.textContent = "Cancel";
     cancelBtn.setAttribute("aria-label", `Cancel editing "${task.text}"`);
 
-    editor.append(editLabel, editInput, saveBtn, cancelBtn);
+    editor.append(editLabel, editField, saveBtn, cancelBtn);
     row.append(editor);
     return row;
   }
@@ -509,7 +574,7 @@ function updateClearCompletedButton(stats) {
   }
   clearCompletedBtn.disabled = completed === 0;
   clearCompletedBtn.textContent =
-    completed > 0 ? `Clear completed (${completed})` : "Clear completed";
+    completed > 0 ? `Clear Completed (${completed})` : "Clear Completed";
 }
 
 function updateProgress(stats) {
@@ -550,7 +615,7 @@ async function handleImport(event) {
   clearStatus();
 
   if (file.size > MAX_IMPORT_BYTES) {
-    showStatus("That file is too large. Imports must be 1 MB or smaller.", "error");
+    showStatus("That file is too large. Imports must be 1\u00a0MiB or smaller.", "error");
     return;
   }
 
@@ -566,7 +631,7 @@ async function handleImport(event) {
   try {
     data = JSON.parse(raw);
   } catch {
-    showStatus("That file isn't valid JSON.", "error");
+    showStatus("That file isn't valid JSON. Choose a JSON checklist export.", "error");
     return;
   }
 
@@ -574,10 +639,10 @@ async function handleImport(event) {
   if (!result.ok) {
     showStatus(
       result.error === "unsupported-version"
-        ? "That checklist export uses a version this app doesn't support."
+        ? "That checklist export uses a version this app doesn't support. Export a fresh file from this app."
         : result.error === "too-many-tasks"
-          ? `That checklist has too many tasks. Imports must contain ${MAX_TASKS} tasks or fewer.`
-          : "That file doesn't look like a checklist export.",
+          ? `That checklist has too many tasks. Imports must contain ${NUMBER_FORMAT.format(MAX_TASKS)} tasks or fewer.`
+          : "That file doesn't look like a checklist export. Choose a JSON file exported from this app.",
       "error",
     );
     return;
@@ -630,7 +695,7 @@ function getStorage() {
 function reportLoadIssue() {
   if (loaded.issue === "unavailable") {
     showStatus(
-      "Couldn't access this browser's storage. Changes may be lost on reload.",
+      "Couldn't access this browser's storage. Check that this site can save data, then reload.",
       "error",
     );
     return;
@@ -706,11 +771,46 @@ function showUndoStatus(message, snapshot, label, restoreMessage) {
   undoBtn.setAttribute("aria-label", label);
   statusEl.textContent = message;
   statusEl.dataset.tone = "success";
+  startUndoTimer(UNDO_TIMEOUT_MS);
+}
 
-  undoTimer = setTimeout(() => {
-    clearPendingUndo();
-    clearStatus();
-  }, UNDO_TIMEOUT_MS);
+function startUndoTimer(ms) {
+  clearTimeout(undoTimer);
+  undoTimeLeft = ms;
+  undoStartedAt = Date.now();
+  if (isUndoPaused()) {
+    undoPaused = true;
+    return;
+  }
+  undoPaused = false;
+  undoTimer = setTimeout(expireUndo, ms);
+}
+
+function pauseUndoTimer() {
+  if (!pendingUndo || undoPaused) return;
+  clearTimeout(undoTimer);
+  undoTimeLeft = Math.max(0, undoTimeLeft - (Date.now() - undoStartedAt));
+  undoPaused = true;
+}
+
+function resumeUndoTimer() {
+  if (!pendingUndo || !undoPaused || isUndoPaused()) return;
+  undoPaused = false;
+  undoStartedAt = Date.now();
+  undoTimer = setTimeout(expireUndo, undoTimeLeft);
+}
+
+function handleStatusFocusOut(event) {
+  if (!statusRow.contains(event.relatedTarget)) resumeUndoTimer();
+}
+
+function isUndoPaused() {
+  return statusRow.matches(":hover") || statusRow.contains(document.activeElement);
+}
+
+function expireUndo() {
+  clearPendingUndo();
+  clearStatus();
 }
 
 function clearStatus() {
@@ -721,10 +821,14 @@ function clearStatus() {
 }
 
 function clearPendingUndo() {
+  const focusWasInStatusRow = statusRow.contains(document.activeElement);
   clearTimeout(undoTimer);
   pendingUndo = null;
+  undoPaused = false;
+  undoTimeLeft = UNDO_TIMEOUT_MS;
   undoBtn.hidden = true;
   undoBtn.setAttribute("aria-label", "Undo");
+  if (focusWasInStatusRow) input.focus();
 }
 
 function handleUndo() {
@@ -743,9 +847,7 @@ function handleUndo() {
 /* ---------- Helpers ---------- */
 
 function localDateStamp() {
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return LOCAL_DATE_FORMAT.format(new Date());
 }
 
 function plural(count) {

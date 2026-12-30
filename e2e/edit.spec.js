@@ -10,6 +10,7 @@ test("edit button opens an inline editor focused on the task text", async ({ pag
   const editInput = page.locator(".task__editor-input");
   await expect(editInput).toBeVisible();
   await expect(editInput).toBeFocused();
+  await expect(editInput).toHaveAttribute("name", "edit-task");
   await expect(editInput).toHaveValue("Write report");
   await expect(page.getByRole("button", { name: 'Save "Write report"' })).toBeVisible();
   await expect(page.getByRole("button", { name: 'Cancel editing "Write report"' })).toBeVisible();
@@ -68,14 +69,20 @@ test("blank edit shows an error, stays in edit mode, and has no toggle/delete co
 
   await editInput.fill("   ");
   await editInput.press("Enter");
-  await expect(page.locator("#status")).toHaveText("Enter a task name. Blank edits aren't saved.");
-  await expect(page.locator("#status")).toHaveAttribute("data-tone", "error");
+  const error = page.locator(".task__editor-error");
+  await expect(error).toBeVisible();
+  await expect(error).toHaveText("Enter a task name. Blank edits aren't saved.");
+  await expect(page.locator("#status")).toHaveText("");
   await expect(editInput).toHaveAttribute("aria-invalid", "true");
+  await expect(editInput).toHaveAttribute("aria-describedby", /^edit-error-/);
   await expect(editInput).toBeFocused();
   await expect(editInput).toBeVisible();
 
   await editInput.fill("Valid text");
+  await expect(error).toBeHidden();
+  await expect(error).toHaveText("");
   await expect(editInput).not.toHaveAttribute("aria-invalid", "true");
+  await expect(editInput).not.toHaveAttribute("aria-describedby");
   await expect(page.locator("#status")).toHaveText("");
   await editInput.press("Enter");
   await expect(page.getByRole("checkbox", { name: "Valid text" })).toBeVisible();
@@ -120,7 +127,7 @@ test("edit storage failure keeps the error status visible and does not persist",
 
   await expect(page.getByRole("checkbox", { name: "Unsaved edit" })).toBeVisible();
   await expect(page.locator("#status")).toHaveText(
-    "Couldn't save to this browser's storage. Changes may be lost on reload.",
+    "Couldn't save to this browser's storage. Changes may be lost on reload. Export a copy before closing this tab.",
   );
   await expect(page.locator("#status")).toHaveAttribute("data-tone", "error");
   const stored = await page.evaluate(() =>

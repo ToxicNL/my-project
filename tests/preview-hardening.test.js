@@ -8,6 +8,9 @@ import {
   CONTENT_SECURITY_POLICY,
   CONTENT_SECURITY_POLICY_DIRECTIVES,
   CONTENT_SECURITY_POLICY_META,
+  CROSS_ORIGIN_OPENER_POLICY,
+  CROSS_ORIGIN_RESOURCE_POLICY,
+  PERMISSIONS_POLICY,
   cacheControlFor,
   normalizeBasePath,
   resolveBaseRequest,
@@ -108,6 +111,14 @@ describe("CSP meta and header policy", () => {
       `${CONTENT_SECURITY_POLICY_META}; frame-ancestors 'none'`,
     );
     expect(CONTENT_SECURITY_POLICY_META).not.toContain("frame-ancestors");
+  });
+
+  it("defines least-privilege preview headers", () => {
+    expect(PERMISSIONS_POLICY).toBe(
+      "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    );
+    expect(CROSS_ORIGIN_OPENER_POLICY).toBe("same-origin");
+    expect(CROSS_ORIGIN_RESOURCE_POLICY).toBe("same-origin");
   });
 });
 
