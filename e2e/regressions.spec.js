@@ -299,3 +299,106 @@ test("foundation styles and metadata follow the design and interface guidelines"
   expect(details.fontLoaded).toBe(true);
   expect(details.headingWrap).toBe("balance");
 });
+
+test("export preserves storage error status and does not overwrite with success", async ({ page }) => {
+  await page.addInitScript((key) => {
+    const originalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (itemKey, value) {
+      if (itemKey === key) throw new DOMException("Quota exceeded", "QuotaExceededError");
+      return originalSetItem.call(this, itemKey, value);
+    };
+  }, STORAGE_KEY);
+  await page.goto("./");
+  await addTask(page, "First task");
+
+  // Verify storage error is shown
+  await expect(page.locator("#status")).toHaveText(SAVE_ERROR);
+  await expect(page.locator("#status")).toHaveAttribute("data-tone", "error");
+
+  // Click Export and accept download
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Export", exact: true }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^project-checklist-\d{4}-\d{2}-\d{2}\.json$/);
+
+  // Status should still show the storage error, not "Exported..."
+  await expect(page.locator("#status")).toHaveText(SAVE_ERROR);
+  await expect(page.locator("#status")).toHaveAttribute("data-tone", "error");
+  await expect(page.locator("#status")).not.toHaveText(/Exported/);
+});
+
+test("row DOM nodes are reused across filter/search rerenders when tasks remain visible", async ({ page }) => {
+  await page.goto("./");
+  await addTask(page, "Task A");
+  await addTask(page, "Task B");
+  await addTask(page, "Task C");
+
+  // Capture initial row elements and their IDs
+  const initialRows = await page.locator(".task").elementHandles();
+  const firstRowHandle = initialRows[0];
+  const secondRowHandle = initialRows[1];
+  const thirdRowHandle = initialRows[2];
+  const firstId = await firstRowHandle.evaluate((el) => el.dataset.id);
+  const secondId = await secondRowHandle.evaluate((el) => el.dataset.id);
+  const thirdId = await thirdRowHandle.evaluate((el) => el.dataset.id);
+
+  // Switch to Active filter (all tasks are active initially)
+  const group = page.getByRole("group", { name: "Filter tasks" });
+  await group.getByRole("button", { name: "Active", exact: true }).click();
+
+  // Rows should be the same DOM nodes (filter all -> active, all tasks still visible)
+  const activeRows = await page.locator(".task").elementHandles();
+  expect(await page.evaluate(([a, b]) => a.isSameNode(b), [firstRowHandle, activeRows[0]])).toBe(true);
+  expect(await page.evaluate(([a, b]) => a.isSameNode(b), [secondRowHandle, activeRows[1]])).toBe(true);
+  expect(await page.evaluate(([a, b]) => a.isSameNode(b), [thirdRowHandle, activeRows[2]])).toBe(true);
+
+  // Switch to Done filter (no tasks visible)
+  await group.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.locator(".task")).toHaveCount(0);
+
+  // Switch back to All - rows should be recreated but with same IDs
+  await group.getByRole("button", { name: "All", exact: true }).click();
+  const allRows = await page.locator(".task").elementHandles();
+  // After removal and re-render, nodes may be new but should have same IDs
+  const allRowIds = await Promise.all(
+    allRows.map((row) => row.evaluate((el) => el.dataset.id))
+  );
+  expect(allRowIds).toEqual([firstId, secondId, thirdId]);
+
+  // Search narrowing with matching subset
+  await page.locator("#task-search").fill("Task A");
+  const searchRows = await page.locator(".task").elementHandles();
+  await expect(page.locator(".task")).toHaveCount(1);
+  // The visible row should be the same DOM node as the original Task A row
+  expect(await page.evaluate(([a, b]) => a.isSameNode(b), [firstRowHandle, searchRows[0]])).toBe(true);
+
+  // Clear search - all rows visible again, same nodes
+  await page.locator("#clear-search-btn").click();
+  const clearedRows = await page.locator(".task").elementHandles();
+  expect(await page.evaluate(([a, b]) => a.isSameNode(b), [firstRowHandle, clearedRows[0]])).toBe(true);
+  expect(await page.evaluate(([a, b]) => a.isSameNode(b), [secondRowHandle, clearedRows[1]])).toBe(true);
+  expect(await page.evaluate(([a, b]) => a.isSameNode(b), [thirdRowHandle, clearedRows[2]])).toBe(true);
+
+  // Toggle a different task (Task B) - Task B row should be updated in place
+  await page.getByRole("checkbox", { name: "Task B" }).click();
+  const afterToggleRows = await page.locator(".task").elementHandles();
+  // Task A and C should be same nodes
+  expect(await page.evaluate(([a, b]) => a.isSameNode(b), [firstRowHandle, afterToggleRows[0]])).toBe(true);
+  expect(await page.evaluate(([a, b]) => a.isSameNode(b), [thirdRowHandle, afterToggleRows[2]])).toBe(true);
+  // Task B row should be same node (updated in place via class toggle)
+  expect(await page.evaluate(([a, b]) => a.isSameNode(b), [secondRowHandle, afterToggleRows[1]])).toBe(true);
+
+  // Edit Task C - row should be replaced
+  await page.getByRole("button", { name: 'Edit "Task C"' }).click();
+  await page.locator(".task__editor-input").fill("Task C Updated");
+  await page.locator(".task__editor-input").press("Enter");
+  const afterEditRows = await page.locator(".task").elementHandles();
+  // Task A and B should be same nodes
+  expect(await page.evaluate(([a, b]) => a.isSameNode(b), [firstRowHandle, afterEditRows[0]])).toBe(true);
+  expect(await page.evaluate(([a, b]) => a.isSameNode(b), [secondRowHandle, afterEditRows[1]])).toBe(true);
+  // Task C row should be NEW (replaced by edit)
+  expect(await page.evaluate(([a, b]) => a.isSameNode(b), [thirdRowHandle, afterEditRows[2]])).toBe(false);
+  expect(await afterEditRows[2].evaluate((el) => el.dataset.id)).toBe(thirdId); // Same ID
+  expect(await afterEditRows[2].evaluate((el) => el.querySelector(".task__text").textContent)).toBe("Task C Updated");
+});

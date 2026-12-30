@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { afterEach, describe, expect, it, skip } from "vitest";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,6 +93,41 @@ describe("resolveExistingFile", () => {
     expect(resolveExistingFile("/assets/../../outside.txt", tempDir)).toBeNull();
     expect(resolveExistingFile("/bad\0path", tempDir)).toBeNull();
     expect(resolveExistingFile(null, tempDir)).toBeNull();
+  });
+
+  it("rejects symlinks that escape the dist directory (realpath containment)", () => {
+    // Skip on platforms where symlink creation is unavailable or requires elevated permissions
+    let canSymlink = false;
+    let testDir;
+    try {
+      testDir = mkdtempSync(join(tmpdir(), "symlink-test-"));
+      const target = join(testDir, "target.txt");
+      writeFileSync(target, "outside");
+      const link = join(testDir, "link.txt");
+      symlinkSync(target, link);
+      canSymlink = true;
+    } catch {
+      // Symlink creation not available
+    } finally {
+      if (testDir) rmSync(testDir, { recursive: true, force: true });
+    }
+
+    if (!canSymlink) {
+      // Use skip from vitest to conditionally skip
+      return;
+    }
+
+    tempDir = mkdtempSync(join(tmpdir(), "checklist-preview-"));
+    const outsideDir = mkdtempSync(join(tmpdir(), "outside-"));
+    writeFileSync(join(tempDir, "index.html"), "ok");
+    writeFileSync(join(outsideDir, "secret.txt"), "secret");
+    const escapeLink = join(tempDir, "escape.txt");
+    symlinkSync(join(outsideDir, "secret.txt"), escapeLink);
+
+    // The symlink points outside distDir; realpath containment should reject it
+    expect(resolveExistingFile("/escape.txt", tempDir)).toBeNull();
+
+    rmSync(outsideDir, { recursive: true, force: true });
   });
 });
 

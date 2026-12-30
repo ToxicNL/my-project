@@ -207,3 +207,32 @@ test("edit, delete, import, clear, storage sync, and reload respect the active f
   const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORAGE_KEY);
   expect(stored.map((task) => task.text)).toEqual(["Imported active", "Synced done"]);
 });
+
+test("invalid filter URL normalizes to All, preserves other params", async ({ page }) => {
+  // Load with invalid filter and extra param
+  await page.goto("./?filter=invalid&x=1");
+
+  // All should be pressed, URL should have x=1 but no filter param
+  const group = page.getByRole("group", { name: "Filter tasks" });
+  await expect(group.getByRole("button", { name: "All", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const url = new URL(page.url());
+  expect(url.searchParams.get("filter")).toBeNull();
+  expect(url.searchParams.get("x")).toBe("1");
+
+  // Navigate to a valid filter - URL should update
+  await group.getByRole("button", { name: "Active", exact: true }).click();
+  await expect(group.getByRole("button", { name: "Active", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(new URL(page.url()).searchParams.get("filter")).toBe("active");
+  expect(new URL(page.url()).searchParams.get("x")).toBe("1");
+
+  // Click All again - filter param should be removed
+  await group.getByRole("button", { name: "All", exact: true }).click();
+  expect(new URL(page.url()).searchParams.has("filter")).toBe(false);
+  expect(new URL(page.url()).searchParams.get("x")).toBe("1");
+});

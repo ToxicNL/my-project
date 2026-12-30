@@ -1,4 +1,4 @@
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { resolve, sep } from "node:path";
 
 export const BASE_PATH_PLACEHOLDER = "__BASE_PATH__";
@@ -191,6 +191,10 @@ export function resolveExistingFile(pathname, distDir) {
   if (!candidate.startsWith(distPrefix)) return null;
 
   try {
+    const realDist = realpathSync(distDir);
+    const realCandidate = realpathSync(candidate);
+    const realDistPrefix = realDist.endsWith(sep) ? realDist : realDist + sep;
+    if (!realCandidate.startsWith(realDistPrefix)) return null;
     return statSync(candidate).isFile() ? candidate : null;
   } catch {
     return null;

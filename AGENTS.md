@@ -62,45 +62,56 @@ base URL from the same variable.
   `.task__editor-field`, `.task__editor-input`, `.task__editor-error`,
   `.task__save`, `.task__cancel`, `.task--editing`) are created in JS; keep them
   stable with `style.css` and event delegation. State includes `editingId`,
-  `activeFilter` (default `"all"`, read from `?filter=active|done` on load and
-  synced with `history.replaceState`, preserving base path/other params), and
-  `searchQuery` (default `""`; in memory only and resets on reload), plus
-  in-memory one-level `pendingUndo`/`undoTimer` and pause-tracking state. Event
-  delegation handles row clicks, editor submit/input/keydown, and toggle/delete
-  changes; search handles input, Escape, and Clear (there is no `/` shortcut,
-  for WCAG 2.1.4). Field validation errors render inline in `#task-error` /
-  `.task__editor-error` via `showFieldError`/`clearFieldError` (not `#status`),
-  with `aria-invalid` and `aria-describedby`. Shared focus helper
-  `focusAdjacentRow(row, selector)` scans later siblings then earlier siblings
-  (skipping editing rows without the requested control) and falls back to
-  `#task-input`. `renderTasks()` renders `filterTasks(tasks, activeFilter,
-  searchQuery)` while keeping the full `tasks` array in memory/storage, reusing
-  cached row elements by task id through `getTaskRow()` (`rowCache` keyed by
-  id/text/done/edit state) and only creating/removing/inserting rows that
-  changed; add/toggle/delete/edit paths keep cache metadata in sync or drop
-  stale entries. `updateEmptyState()` uses the rendered row count and one
-  `getTaskStats(tasks)` pass to set empty text and update the remaining count,
-  Clear Completed button, and progress. `UNDO_TIMEOUT_MS` is 8000 ms; the timer
-  pauses while
-  `.status-row` is hovered or contains focus, resumes on leave/blur, and
-  `clearPendingUndo()` moves focus to `#task-input` if focus was inside
+  `activeFilter` (default `"all"`, read from `?filter=active|done` on load;
+  invalid/absent values normalize to `"all"` and the invalid param is removed
+  while preserving other params/hash; synced with `history.replaceState`,
+  preserving base path/other params), and `searchQuery` (default `""`; in memory
+  only and resets on reload), plus in-memory one-level `pendingUndo`/`undoTimer`
+  and pause-tracking state. Event delegation handles row clicks, editor
+  submit/input/keydown, and toggle/delete changes; search handles input, Escape,
+  and Clear (there is no `/` shortcut, for WCAG 2.1.4). Field validation errors
+  render inline in `#task-error` / `.task__editor-error` via
+  `showFieldError`/`clearFieldError` (not `#status`), with `aria-invalid` and
+  `aria-describedby`. Shared focus helper `focusAdjacentRow(row, selector)`
+  scans later siblings then earlier siblings (skipping editing rows without the
+  requested control) and falls back to `#task-input`. `renderTasks()` renders
+  `filterTasks(tasks, activeFilter, searchQuery)` while keeping the full `tasks`
+  array in memory/storage, reusing cached row elements by task id through
+  `getTaskRow()` (`rowCache` keyed by id/text/done/edit state) and only
+  creating/removing/inserting rows that changed; `renderTasks()` rebuilds the
+  id-prune `Set` only when the `tasks` array reference changes (`prunedTasks`);
+  add/toggle/delete/edit paths keep cache metadata in sync or drop stale entries.
+  `getCurrentStats()` caches `getTaskStats(tasks)` by tasks reference for
+  `updateEmptyState()`/`handleClearCompleted()`. `updateEmptyState()` uses the
+  rendered row count and one `getTaskStats(tasks)` pass to set empty text and
+  update the remaining count, Clear Completed button, and progress.
+  `UNDO_TIMEOUT_MS` is 8000 ms; the timer uses monotonic `performance.now()`
+  (not `Date.now()`) in `startUndoTimer`/`pauseUndoTimer`/`resumeUndoTimer`,
+  pauses while `.status-row` is hovered or contains focus, resumes on leave/blur,
+  and `clearPendingUndo()` moves focus to `#task-input` if focus was inside
   `.status-row`. `showUndoStatus()`/`clearPendingUndo()`/`handleUndo()` manage
-  one-level restore snapshots and their button/status labels. `localDateStamp()`
-  uses `Intl.DateTimeFormat("en-CA")` and counts/limits use
+  one-level restore snapshots and their button/status labels.
+  `handleExport()` only shows `Exported ...` success status when
+  `statusEl.dataset.tone !== "error"`, so a persistent storage/load/import error
+  is not overwritten by export success. `handleFilterPopstate()` only calls
+  `syncFilterToUrl()` when the raw `filter` query param differs from the
+  normalized filter, avoiding redundant `replaceState` on normal popstate.
+  `localDateStamp()` uses `Intl.DateTimeFormat("en-CA")` and counts/limits use
   `Intl.NumberFormat("en-US")` (for example `1,000`).
 - `src/tasks.js` — pure task rules: `MAX_TASK_LENGTH`, `MAX_IMPORT_BYTES`,
   `MAX_TASKS`, `EXPORT_VERSION` (values defined here are the source of truth),
   `createTask`, `getAddTaskError`, `updateTaskText`, `filterTasks`, `matchesTask`,
   `getTaskStats`, `setTaskDone`, `countRemaining`, `removeCompleted`, `parseTasks`,
   `parseImport`, and `buildExportPayload`. No DOM or storage access. Helpers are
-  immutable: `updateTaskText` preserves `id`/`done` and rejects blank text/unknown
-  ids; `setTaskDone(tasks, id, done)` returns a new array or `null` for
-  invalid/unknown input; `matchesTask(task, filter, query)` checks filter and
-  trimmed, case-insensitive literal substring search; `filterTasks(tasks, filter,
-  query)` handles `all`/`active`/`done` plus optional search; `getTaskStats`
-  returns `{ total, completed, remaining }` in one pass; `countRemaining` counts
-  all incomplete tasks (delegating to `getTaskStats`); `removeCompleted` keeps
-  incomplete tasks.
+  immutable: `updateTaskText` uses `findIndex` + `slice` copy to preserve
+  nonmatching task object refs and rejects blank text/unknown ids;
+  `setTaskDone(tasks, id, done)` uses `findIndex` + `slice` and returns a new
+  array or `null` for invalid/unknown input; `matchesTask(task, filter, query)`
+  checks filter and trimmed, case-insensitive literal substring search;
+  `filterTasks(tasks, filter, query)` handles `all`/`active`/`done` plus optional
+  search; `getTaskStats` returns `{ total, completed, remaining }` in one pass;
+  `countRemaining` counts all incomplete tasks (delegating to `getTaskStats`);
+  `removeCompleted` keeps incomplete tasks.
 - `src/storage.js` — `loadTasks(storage)`, `saveTasks(storage, tasks)` (imported
   as `writeTasks` in `main.js`), `backupUnreadableData(storage, raw)`, and
   `parseStoredTasks(raw)`. Storage is injected so the module stays testable.
@@ -111,22 +122,23 @@ base URL from the same variable.
   from `src/assets/fonts/`, OFL license alongside), pine rail (`--rail`) + paper
   work column (`.app` 232px + 1fr grid, max 920px, 8px sheet radius, hard offset
   shadow), highlight selected filters (`--highlight`), custom square checkbox
-  (`appearance: none`, data-URI check; forced-colors fallback), native progress
-  colors, and `content-visibility: auto`/`contain-intrinsic-size` on `.task`
-  (editing rows override to `visible`). BEM-ish classes (`task__checkbox`,
-  `task--done`, `task__edit`, `task__editor`, `task__editor-field`,
-  `task__editor-input`, `task__editor-error`, `task__actions`, `task--editing`,
-  `task-filters`, `task-filters__btn`, `task-summary`, `task-search`,
-  `task-progress`, `status-row`, `field-error`, `app__rail`, `app__work`) and
-  CSS variables in `:root`. JS event delegation matches `.task__checkbox`,
-  `.task__delete`, `.task__edit`, and `.task__cancel` via `closest()`, and rows
-  are found via `.task` + `row.dataset.id`; keep those class names stable. The
-  task/search/editor inputs, `.btn` controls, filter buttons, and inline editor
-  use `--control-border`/`--control-border-hover` (≥3:1 contrast); primary
-  actions use `--accent`; selected filters use `--highlight` with an accent
-  border. Lighter `--border` is decorative only. Inputs use `:focus-visible`
-  outlines (no `outline: none`), and `[aria-invalid="true"]` switches border/
-  outline to `--danger`; `.btn:disabled` stays readable without opacity dimming.
+  (`appearance: none`, data-URI check; forced-colors `appearance: auto`
+  fallback), native progress colors, and `content-visibility: auto`/
+  `contain-intrinsic-size` on `.task` (editing rows override to `visible`).
+  BEM-ish classes (`task__checkbox`, `task--done`, `task__edit`, `task__editor`,
+  `task__editor-field`, `task__editor-input`, `task__editor-error`,
+  `task__actions`, `task--editing`, `task-filters`, `task-filters__btn`,
+  `task-summary`, `task-search`, `task-progress`, `status-row`, `field-error`,
+  `app__rail`, `app__work`) and CSS variables in `:root`. JS event delegation
+  matches `.task__checkbox`, `.task__delete`, `.task__edit`, and `.task__cancel`
+  via `closest()`, and rows are found via `.task` + `row.dataset.id`; keep those
+  class names stable. The task/search/editor inputs, `.btn` controls, filter
+  buttons, and inline editor use `--control-border`/`--control-border-hover`
+  (≥3:1 contrast); primary actions use `--accent`; selected filters use
+  `--highlight` with an accent border. Lighter `--border` is decorative only.
+  Inputs use `:focus-visible` outlines (no `outline: none`), and
+  `[aria-invalid="true"]` switches border/outline to `--danger`;
+  `.btn:disabled` stays readable without opacity dimming.
   `.task-search__clear`, `.status-row__undo`, `.task-progress`, and
   `.field-error` have explicit `[hidden]` display rules. Native search cancel
   is hidden (`::-webkit-search-cancel-button`) so only the custom Clear button
@@ -136,20 +148,27 @@ base URL from the same variable.
   `tabular-nums`. Below 760px the rail stacks above the work column; below 440px
   the form controls, filters, editor controls, and `.task__actions` stack below
   the full-width task text. Respects `prefers-reduced-motion` and
-  `prefers-contrast`/forced-colors where needed.
+  `prefers-contrast`/forced-colors where needed. Forced-colors selected filter
+  styling uses `.task-filters__btn[aria-pressed="true"]::after` inset 2px ring
+  with `2px solid Highlight` border and `border-radius: calc(var(--radius-control)
+  - 2px)` plus `position: relative` on `.task-filters__btn`; explicit
+  `.task-filters__btn:focus-visible { outline: 2px solid Highlight;
+  outline-offset: 2px; }` keeps selected indicator and keyboard focus outline
+  distinct (checkbox forced-colors `appearance: auto` unchanged).
 - `tests/` — Vitest unit tests for `tasks.js` (`tasks.test.js`), `storage.js`
   (`storage.test.js`), and `preview-hardening.js` (`preview-hardening.test.js`).
   They run in the Node environment (storage tests use fake storage). Vitest is
   scoped to `tests/**/*.test.js` in `vite.config.js` so the Playwright specs in
   `e2e/` are not collected by `npm test`; `tests/tasks.bench.js` is scoped to
   `test.benchmark.include` and runs only via `npm run test:bench`. The unit
-  suite currently has 88 tests.
-- `e2e/` — 13 Playwright specs (62 tests) for keyboard flows, editing, counts,
+  suite currently has 91 tests.
+- `e2e/` — 13 Playwright specs (66 tests) for keyboard flows, editing, counts,
   clearing, filters, search/progress/undo, regressions (focus/IME/URL/field
-  errors/undo pause/storage failures), persistence/tab sync, import/export,
-  preview hardening, styles/contrast/motion, responsive UX, and built deployment
-  files. They run against a freshly built preview via `npm run test:e2e` at the
-  default root and with `BASE_PATH` set.
+  errors/undo pause/storage failures, export preserves storage error, row DOM
+  reuse), persistence/tab sync, import/export, preview hardening, styles/contrast/
+  motion (forced-colors selected filter + focus outline), responsive UX, and built
+  deployment files. They run against a freshly built preview via `npm run test:e2e`
+  at the default root and with `BASE_PATH` set.
 - `playwright.config.js` — Chromium only, `testDir: "e2e"`, and a webServer that
   builds and serves `vite preview` on `127.0.0.1:4174` with
   `reuseExistingServer: false` and `--strictPort --bypass-lock` (the Vite 8
@@ -186,6 +205,9 @@ base URL from the same variable.
   caching (`Cache-Control: max-age=600`); full header parity needs a fronting
   proxy/CDN. `public/robots.txt` on a project subpath is not origin-root and may
   be ignored by crawlers; the `noindex` meta remains effective.
+  `resolveExistingFile()` verifies realpath containment (`realpathSync(distDir)`
+  and `realpathSync(candidate)` before `statSync`) to reject symlinks escaping
+  `dist` (preview-only).
 - `.github/workflows/deploy.yml` — GitHub Pages workflow: runs on pushes to
   `main`, pull requests, and `workflow_dispatch`. A `verify` job (timeout 15 min)
   installs with `npm ci`, runs `npm test`, Playwright Chromium, and
@@ -200,7 +222,7 @@ base URL from the same variable.
   runs: `52694497112` (manual) and `52694917320` (push); later local changes are
   verified locally and deploy on the next push. Only manual screen-reader and
   real-device checks remain pending (see `todo.md`).
-- `changelog.md` — optimization baseline and OPT-02..07 measurements/results;
+- `changelog.md` — optimization baseline and OPT-02..09 measurements/results;
   update it when performance work or measured results change.
 - `README.md`, `plan.md`, `todo.md` — user-facing docs, current plan/status, and
   backlog/manual-check status (unique task IDs and historical urgency scores).
@@ -242,7 +264,9 @@ base URL from the same variable.
   duplicating validation and returns `"unsupported-version"`,
   `"too-many-tasks"`, or `"invalid"` on failure.
 - Export payload: `{ version: EXPORT_VERSION, exportedAt, tasks: [{ text, done }] }`,
-  built by `buildExportPayload`.
+  built by `buildExportPayload`. `handleExport()` only shows the success status
+  `Exported N task(s).` when `statusEl.dataset.tone !== "error"`,
+  so a persistent storage/load/import error is not overwritten by export success.
 - Import: files over `MAX_IMPORT_BYTES` are rejected before reading with
   `1\u00a0MiB` copy; all import errors include an actionable next step. Valid
   imports replace all tasks after `window.confirm`, then save and re-render. If
@@ -292,29 +316,32 @@ base URL from the same variable.
   button or `#task-input`. `editingId` is reset on filter/search changes,
   import, storage sync, undo, clear, and opening another editor.
 - Filters/search/progress: `activeFilter` starts from `?filter=active|done`
-  (invalid/absent → `"all"`), updates the URL with
-  `history.replaceState` (preserving base path and other params; `all` removes
-  `filter`), and responds to `popstate`. `searchQuery` (`""` default) is
-  in-memory only and resets on reload. `renderTasks()` shows
-  `filterTasks(tasks, activeFilter, searchQuery)` while `tasks` and storage
-  remain complete. Search matches task text case-insensitively after trimming;
-  combine it with filters. Typing re-renders immediately (no debounce unless
-  1,000-task measurements show a need). Escape clears a non-empty query; Clear
-  clears, re-renders, and refocuses the search input; there is no `/` shortcut
-  (WCAG 2.1.4). Empty-state text priority is: no tasks → `No tasks yet. Add your
-  first one above.`; no visible rows with a non-empty query → `No tasks match
-  your search.`; empty Active → `No active tasks. Everything is done.`; empty
-  Done → `No completed tasks yet.`; fallback `No tasks match this filter.`.
-  Adding under a filter/search still saves the task but only appends a row when
-  `matchesTask` is true. Toggling a row so it leaves the view removes it and
-  moves focus via `focusAdjacentRow(row, ".task__checkbox")` (skipping editing
-  rows) or the input. `getTaskStats(tasks)` supplies full-list counts;
-  `countRemaining(tasks)` counts all incomplete tasks regardless of filter/
-  search. Progress (`#task-progress`) is hidden when there are no tasks,
-  otherwise shows native `<progress>` value/max and label
-  `${completed} of ${total} done` using full-list counts; it is not a live
-  region. If a focused Clear Completed button becomes disabled, focus moves to
-  the input.
+  (invalid/absent → `"all"`; invalid values normalize to `"all"` and the
+  invalid param is removed while preserving other params/hash), updates the URL
+  with `history.replaceState` (preserving base path and other params; `all`
+  removes `filter`), and responds to `popstate`. `handleFilterPopstate()` only
+  calls `syncFilterToUrl()` when the raw `filter` query param differs from the
+  normalized filter, avoiding redundant `replaceState` on normal popstate.
+  `searchQuery` (`""` default) is in-memory only and resets on reload.
+  `renderTasks()` shows `filterTasks(tasks, activeFilter, searchQuery)` while
+  `tasks` and storage remain complete. Search matches task text
+  case-insensitively after trimming; combine it with filters. Typing re-renders
+  immediately (no debounce unless 1,000-task measurements show a need). Escape
+  clears a non-empty query; Clear clears, re-renders, and refocuses the search
+  input; there is no `/` shortcut (WCAG 2.1.4). Empty-state text priority is:
+  no tasks → `No tasks yet. Add your first one above.`; no visible rows with a
+  non-empty query → `No tasks match your search.`; empty Active → `No active
+  tasks. Everything is done.`; empty Done → `No completed tasks yet.`; fallback
+  `No tasks match this filter.`. Adding under a filter/search still saves the
+  task but only appends a row when `matchesTask` is true. Toggling a row so it
+  leaves the view removes it and moves focus via `focusAdjacentRow(row,
+  ".task__checkbox")` (skipping editing rows) or the input.
+  `getTaskStats(tasks)` supplies full-list counts; `countRemaining(tasks)` counts
+  all incomplete tasks regardless of filter/search. Progress (`#task-progress`)
+  is hidden when there are no tasks, otherwise shows native `<progress>`
+  value/max and label `${completed} of ${total} done` using full-list counts; it
+  is not a live region. If a focused Clear Completed button becomes disabled,
+  focus moves to the input.
 - Clear completed: disabled when nothing is completed, count-aware label
   `Clear Completed (N)`/`Clear Completed`, confirm copy
   `Clear N completed task(s)?` (no "can't be undone" because undo is offered),

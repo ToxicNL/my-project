@@ -1,7 +1,7 @@
 # Changelog
 
 Project Checklist is complete and live at <https://toxicnl.github.io/my-project/>.
-This file records the optimization baseline and the OPT-02 through OPT-07 work
+This file records the optimization baseline and the OPT-02 through OPT-09 work
 in chronological order. Feature, testing, and deployment status live in
 `plan.md` and `README.md`.
 
@@ -17,11 +17,11 @@ in chronological order. Feature, testing, and deployment status live in
   instead of re-rendering the full list. In OPT-07, `content-visibility: auto`
   keeps 1,000-task interaction medians around 2.2 ms (narrow search), 8.2 ms
   (all-match search), and 1.3 ms (first toggle).
-- Final production assets (root): CSS 9,792 B raw / 2,776 B gzip; JS 15,287 /
-  5,177 B; HTML 5,723 / 1,754 B; 404 443 / 273 B; robots 26 / 46 B; fonts
-  33,996 B WOFF2 (already compressed). Total excluding the WOFF2: 31,271 /
-  10,026 B. Subpath total excluding the WOFF2: 31,361 / 10,054 B.
-- Verification: 86/86 Vitest unit tests (3 files); 62/62 Playwright Chromium
+- Final production assets (root): CSS 10,087 B raw / 2,842 B gzip; JS 16,408 /
+  5,608 B; HTML 5,723 / 1,759 B; 404 443 / 273 B; robots 26 / 46 B; fonts
+  33,996 B WOFF2 (already compressed). Total excluding the WOFF2: 32,687 /
+  10,528 B. Subpath total excluding the WOFF2: 32,777 / 10,557 B.
+- Verification: 91/91 Vitest unit tests (3 files); 66/66 Playwright Chromium
   tests (13 specs) at the default root and with `BASE_PATH=/project-checklist/`;
   `npm run build` succeeds and `npm audit` reports 0 vulnerabilities. The live
   site remains the earlier verified build (HTTP checks and 48/48 browser checks
@@ -532,3 +532,44 @@ used; no worker/service-worker cache was active.
   packages unmet, `npm outdated` empty, `npm audit` 0); no dependencies were
   added. OPT-08 Phases 0–4 are complete; `plan.md`, `todo.md`, `README.md`, and
   `AGENTS.md` are in sync with the final results.
+
+## OPT-09 — UI/accessibility + JS performance pass (2026-12-30)
+
+Scope: forced-colors accessibility hardening, persistent error handling, URL/filter normalization, monotonic undo timer, preview hardening, and pure helper performance refinements.
+
+Changes:
+- Forced-colors selected filter: added `.task-filters__btn[aria-pressed="true"]::after` inset 2px `Highlight` ring with explicit `2px solid Highlight` focus-visible outline at `outline-offset: 2px` (keeps selected indicator and keyboard focus outline distinct).
+- Export no longer overwrites persistent storage/load/import error status (`handleExport` checks `statusEl.dataset.tone !== "error"` before showing success).
+- Invalid `?filter=` values normalized to `"all"` on load; `handleFilterPopstate` avoids redundant `replaceState` by comparing raw query param to normalized filter.
+- Undo timer uses monotonic `performance.now()` (not `Date.now()`), pauses on `.status-row` hover/focus, resumes with remaining time on leave/blur; `clearPendingUndo` moves focus to `#task-input` if focus was inside `.status-row`.
+- `resolveExistingFile` verifies realpath containment (`realpathSync(distDir)` and `realpathSync(candidate)` before `statSync`) to reject symlinks escaping `dist` (preview-only).
+- `updateTaskText`/`setTaskDone` use single `findIndex` + `slice` copy, preserving nonmatching task object refs and returning `null` for invalid/unknown input.
+- `handleToggle`/`handleEditSubmit` use single `findIndex` instead of double lookups.
+- `findRow` uses a connected `rowCache.get(id)` row fast path with a `querySelectorAll` fallback.
+- `renderTasks` rebuilds the id-prune `Set` only when the `tasks` array reference changes (`prunedTasks` tracking).
+- `getCurrentStats` caches `getTaskStats(tasks)` by tasks reference for `updateEmptyState`/`handleClearCompleted`.
+- Removed dead legacy status checks.
+
+Tests added:
+- E2E (4 new tests): forced-colors selected filter `::after` inset ring and distinct focus-visible outline (`e2e/styles.spec.js`); export preserves persistent storage-error status/tone (`e2e/regressions.spec.js`); row DOM nodes reused across filter/search rerenders (`e2e/regressions.spec.js`); invalid `?filter=` URL normalizes to All while preserving other params (`e2e/filter.spec.js`, with existing popstate tests covering the URL-sync guard).
+- Unit (3 new tests): `updateTaskText`/`setTaskDone` preserve nonmatching task object references (`tests/tasks.test.js`); `resolveExistingFile` rejects symlinks escaping `dist` via realpath containment (`tests/preview-hardening.test.js`).
+
+Latest verbose benchmark table (Node 26, `npm run test:bench -- --reporter=verbose`, mean ms/op, 1,000 tasks, 20,000 iterations):
+
+| Benchmark | OPT-09 |
+| --- | --- |
+| `matchesTask` single row | 0.0001 |
+| `filterTasks` active, no query | 0.0072 |
+| `filterTasks` all, no query | 0.0085 |
+| `filterTasks` all-match query (`"task"`) | 0.0536 |
+| `filterTasks` narrow query (`"  TASK 999 "`) | 0.0600 |
+| `getTaskStats` | 0.0022 |
+| `setTaskDone` | 0.0037 |
+| `updateTaskText` | 0.0038 |
+| `parseTasks` | 0.2842 |
+| `parseImport` | 0.2710 |
+| `parseImport` including `JSON.parse` | 0.4371 |
+
+Baseline comparison (same-machine before pass): `setTaskDone` 0.0103 → 0.0037 ms, `updateTaskText` 0.0123 → 0.0038 ms. Note: Node microbenchmarks have JIT/warmup variability (±6–7% RME observed); the 20,000-iteration 1,000-task microbench dropped from ~215 ms to ~75 ms for the findIndex+slice pattern, confirming the structural improvement.
+
+Verification: `npm test` passes **91/91** unit tests (3 files); `npm run test:e2e` passes **66/66** tests (13 specs) at the default root and with `BASE_PATH=/project-checklist/`; `npm run build` succeeds; `npm audit` reports 0 vulnerabilities. `plan.md`, `todo.md`, `README.md`, and `AGENTS.md` are in sync.

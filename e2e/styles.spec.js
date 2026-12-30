@@ -229,3 +229,107 @@ test("reduced motion removes transitions", async ({ page }) => {
     expect(duration).toBe("0s");
   }
 });
+
+test("forced-colors selected filter has a visible non-none Highlight outline", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("./");
+  // Add a task to have a checkbox to test
+  await page.locator("#task-input").fill("Task one");
+  await page.locator("#task-input").press("Enter");
+  await page.locator("#task-input").fill("Task two");
+  await page.locator("#task-input").press("Enter");
+  await expect(page.locator(".task").first()).toBeVisible();
+
+  const group = page.getByRole("group", { name: "Filter tasks" });
+  const allBtn = group.getByRole("button", { name: "All", exact: true });
+  const activeBtn = group.getByRole("button", { name: "Active", exact: true });
+  const doneBtn = group.getByRole("button", { name: "Done", exact: true });
+
+  // Check that forced-colors checkbox still uses appearance: auto (existing behavior)
+  // Do this before filter changes since Done filter hides active tasks
+  const checkbox = page.locator(".task__checkbox").first();
+  await expect(checkbox).toHaveCount(1);
+  const checkboxAppearance = await checkbox.evaluate((el) => getComputedStyle(el).appearance);
+  expect(checkboxAppearance).toBe("auto");
+
+  // Helper to check pressed state via ::after pseudo-element
+  const checkPressedPseudoElement = async (btn, expectPressed) => {
+    const result = await btn.evaluate((el) => {
+      // Get computed style of ::after pseudo-element
+      const afterStyle = window.getComputedStyle(el, "::after");
+      return {
+        content: afterStyle.content,
+        borderStyle: afterStyle.borderStyle,
+        borderWidth: afterStyle.borderWidth,
+        borderColor: afterStyle.borderColor,
+        position: afterStyle.position,
+        inset: afterStyle.inset,
+      };
+    });
+    if (expectPressed) {
+      // In forced-colors, the ::after has content: "" (empty string) not "none"
+      expect(result.content).toBe('""');
+      expect(result.borderStyle).toBe("solid");
+      expect(result.borderWidth).not.toBe("0px");
+      expect(result.borderColor).toBeTruthy(); // Highlight system color
+      expect(result.position).toBe("absolute");
+    } else {
+      // Unpressed button should not have the pseudo-element border
+      expect(result.borderWidth).toBe("0px");
+    }
+  };
+
+  // Initially "All" is pressed - check ::after pseudo-element
+  await expect(allBtn).toHaveAttribute("aria-pressed", "true");
+  await checkPressedPseudoElement(allBtn, true);
+  await checkPressedPseudoElement(activeBtn, false);
+  await checkPressedPseudoElement(doneBtn, false);
+
+  // Switch to Active filter
+  await activeBtn.click();
+  await expect(activeBtn).toHaveAttribute("aria-pressed", "true");
+  await checkPressedPseudoElement(activeBtn, true);
+  await checkPressedPseudoElement(allBtn, false);
+  await checkPressedPseudoElement(doneBtn, false);
+
+  // Switch to Done filter
+  await doneBtn.click();
+  await expect(doneBtn).toHaveAttribute("aria-pressed", "true");
+  await checkPressedPseudoElement(doneBtn, true);
+  await checkPressedPseudoElement(activeBtn, false);
+  await checkPressedPseudoElement(allBtn, false);
+
+  // Test focus-visible outline on a SELECTED filter (All)
+  // Use keyboard navigation to trigger :focus-visible
+  // Focus search input first, then tab to All filter (tab order: search -> All -> Active -> Done)
+  await page.locator("#task-search").focus();
+  await page.keyboard.press("Tab"); // All filter
+  await expect(allBtn).toBeFocused();
+  const focusedUnpressedOutline = await allBtn.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth, outlineColor: style.outlineColor, outlineOffset: style.outlineOffset };
+  });
+  // Focus-visible should show Highlight outline with offset
+  expect(focusedUnpressedOutline.outlineStyle).toBe("solid");
+  expect(focusedUnpressedOutline.outlineWidth).not.toBe("0px");
+  expect(focusedUnpressedOutline.outlineColor).toBeTruthy();
+  expect(focusedUnpressedOutline.outlineOffset).toBe("2px");
+
+  // Test focus-visible outline on the PRESSED filter (Done)
+  // Tab to the Done button (which is currently pressed)
+  await page.keyboard.press("Tab"); // Active
+  await page.keyboard.press("Tab"); // Done
+  await expect(doneBtn).toBeFocused();
+  const focusedPressedOutline = await doneBtn.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth, outlineColor: style.outlineColor, outlineOffset: style.outlineOffset };
+  });
+  // Focus-visible should ALSO show Highlight outline with offset on pressed button
+  // The ::after pseudo-element should still be visible (selected indicator)
+  expect(focusedPressedOutline.outlineStyle).toBe("solid");
+  expect(focusedPressedOutline.outlineWidth).not.toBe("0px");
+  expect(focusedPressedOutline.outlineColor).toBeTruthy();
+  expect(focusedPressedOutline.outlineOffset).toBe("2px");
+  // Verify the ::after pseudo-element (selected indicator) is still present
+  await checkPressedPseudoElement(doneBtn, true);
+});

@@ -94,6 +94,11 @@ describe("updateTaskText", () => {
     expect(updateTaskText(tasks, "", "Renamed")).toBeNull();
     expect(updateTaskText(null, "first", "Renamed")).toBeNull();
   });
+
+  it("preserves non-matching task object references (findIndex + slice)", () => {
+    const updated = updateTaskText(tasks, "first", "Renamed");
+    expect(updated[1]).toBe(tasks[1]);
+  });
 });
 
 describe("setTaskDone", () => {
@@ -125,6 +130,11 @@ describe("setTaskDone", () => {
     expect(setTaskDone(tasks, "first", "true")).toBeNull();
     expect(setTaskDone(tasks, "first", 1)).toBeNull();
     expect(setTaskDone(null, "first", true)).toBeNull();
+  });
+
+  it("preserves non-matching task object references (findIndex + slice)", () => {
+    const updated = setTaskDone(tasks, "first", true);
+    expect(updated[1]).toBe(tasks[1]);
   });
 });
 

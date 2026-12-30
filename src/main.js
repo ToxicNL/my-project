@@ -70,10 +70,14 @@ let undoStartedAt = 0;
 let statusTimer;
 let undoTimer;
 const rowCache = new Map();
+let prunedTasks = null;
+let statsCacheTasks = null;
+let statsCache = null;
 
 init();
 
 function init() {
+  syncFilterToUrl();
   updateFilterControls();
   updateSearchControls();
   renderTasks();
@@ -141,7 +145,6 @@ function handleAdd(event) {
 
 function handleInput() {
   clearFieldError(taskError, input);
-  if (statusEl.textContent === EMPTY_TASK_MESSAGE) clearStatus();
 }
 
 function handleToggle(event) {
@@ -149,14 +152,15 @@ function handleToggle(event) {
   if (!checkbox) return;
 
   const row = checkbox.closest(".task");
-  const task = tasks.find((item) => item.id === row.dataset.id);
-  if (!task) return;
+  const taskIndex = tasks.findIndex((item) => item.id === row.dataset.id);
+  if (taskIndex === -1) return;
 
+  const task = tasks[taskIndex];
   const done = checkbox.checked;
   const updated = setTaskDone(tasks, task.id, done);
   if (!updated) return;
 
-  const updatedTask = updated.find((item) => item.id === task.id);
+  const updatedTask = updated[taskIndex];
   const stillVisible = matchesTask(updatedTask, activeFilter, searchQuery);
   const hadFocus = row.contains(document.activeElement);
 
@@ -234,15 +238,19 @@ function getFilterFromUrl() {
   return value === "active" || value === "done" ? value : "all";
 }
 
-function syncFilterToUrl() {
+function syncFilterToUrl(filter = activeFilter) {
   const url = new URL(window.location.href);
-  if (activeFilter === "all") url.searchParams.delete("filter");
-  else url.searchParams.set("filter", activeFilter);
+  if (filter === "all") url.searchParams.delete("filter");
+  else url.searchParams.set("filter", filter);
   window.history.replaceState(null, "", url);
 }
 
 function handleFilterPopstate() {
   const nextFilter = getFilterFromUrl();
+  const normalizedFilter = nextFilter === "all" ? null : nextFilter;
+  if (new URLSearchParams(window.location.search).get("filter") !== normalizedFilter) {
+    syncFilterToUrl(nextFilter);
+  }
   if (nextFilter === activeFilter) return;
 
   activeFilter = nextFilter;
@@ -290,7 +298,7 @@ function updateSearchControls() {
 }
 
 function handleClearCompleted() {
-  const completed = getTaskStats(tasks).completed;
+  const completed = getCurrentStats().completed;
   if (completed === 0) return;
 
   const message = `Clear ${completed} completed task${plural(completed)}?`;
@@ -335,6 +343,7 @@ function handleEditSubmit(event) {
   const id = row.dataset.id;
   const editInput = editor.querySelector(".task__editor-input");
   const editError = editor.querySelector(".task__editor-error");
+  const taskIndex = tasks.findIndex((task) => task.id === id);
   const updated = updateTaskText(tasks, id, editInput.value);
   if (!updated) {
     showFieldError(editError, editInput, EMPTY_EDIT_MESSAGE);
@@ -342,7 +351,7 @@ function handleEditSubmit(event) {
     return;
   }
 
-  const updatedTask = updated.find((task) => task.id === id);
+  const updatedTask = updated[taskIndex];
   const stillVisible = matchesTask(updatedTask, activeFilter, searchQuery);
   tasks = updated;
   editingId = null;
@@ -405,11 +414,12 @@ function handleEditInput(event) {
 
   const editError = editInput.closest(".task__editor")?.querySelector(".task__editor-error");
   if (editError) clearFieldError(editError, editInput);
-  if (statusEl.textContent === EMPTY_EDIT_MESSAGE) clearStatus();
 }
 
 function findRow(id) {
-  return Array.from(list.querySelectorAll(".task")).find((row) => row.dataset.id === id);
+  const cachedRow = rowCache.get(id)?.row;
+  if (cachedRow?.isConnected) return cachedRow;
+  return Array.from(list.querySelectorAll(".task")).find((row) => row.dataset.id === id) ?? null;
 }
 
 function focusAdjacentRow(row, selector) {
@@ -460,9 +470,12 @@ function replaceTaskRow(task) {
 /* ---------- Rendering ---------- */
 
 function renderTasks() {
-  const taskIds = new Set(tasks.map((task) => task.id));
-  for (const id of rowCache.keys()) {
-    if (!taskIds.has(id)) rowCache.delete(id);
+  if (prunedTasks !== tasks) {
+    const taskIds = new Set(tasks.map((task) => task.id));
+    for (const id of rowCache.keys()) {
+      if (!taskIds.has(id)) rowCache.delete(id);
+    }
+    prunedTasks = tasks;
   }
 
   const rows = filterTasks(tasks, activeFilter, searchQuery).map(getTaskRow);
@@ -619,7 +632,7 @@ function buildTaskElement(task) {
 
 function updateEmptyState() {
   const visibleCount = list.children.length;
-  const stats = getTaskStats(tasks);
+  const stats = getCurrentStats();
   const hasQuery = searchQuery.trim().length > 0;
 
   emptyState.hidden = visibleCount > 0;
@@ -637,6 +650,14 @@ function updateEmptyState() {
   updateRemainingCount(stats);
   updateClearCompletedButton(stats);
   updateProgress(stats);
+}
+
+function getCurrentStats() {
+  if (statsCacheTasks !== tasks) {
+    statsCacheTasks = tasks;
+    statsCache = getTaskStats(tasks);
+  }
+  return statsCache;
 }
 
 function updateRemainingCount(stats) {
@@ -681,7 +702,9 @@ function handleExport() {
 
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-  showStatus(`Exported ${tasks.length} task${plural(tasks.length)}.`, "success");
+  if (statusEl.dataset.tone !== "error") {
+    showStatus(`Exported ${tasks.length} task${plural(tasks.length)}.`, "success");
+  }
 }
 
 async function handleImport(event) {
@@ -854,7 +877,7 @@ function showUndoStatus(message, snapshot, label, restoreMessage) {
 function startUndoTimer(ms) {
   clearTimeout(undoTimer);
   undoTimeLeft = ms;
-  undoStartedAt = Date.now();
+  undoStartedAt = performance.now();
   if (isUndoPaused()) {
     undoPaused = true;
     return;
@@ -866,14 +889,14 @@ function startUndoTimer(ms) {
 function pauseUndoTimer() {
   if (!pendingUndo || undoPaused) return;
   clearTimeout(undoTimer);
-  undoTimeLeft = Math.max(0, undoTimeLeft - (Date.now() - undoStartedAt));
+  undoTimeLeft = Math.max(0, undoTimeLeft - (performance.now() - undoStartedAt));
   undoPaused = true;
 }
 
 function resumeUndoTimer() {
   if (!pendingUndo || !undoPaused || isUndoPaused()) return;
   undoPaused = false;
-  undoStartedAt = Date.now();
+  undoStartedAt = performance.now();
   undoTimer = setTimeout(expireUndo, undoTimeLeft);
 }
 

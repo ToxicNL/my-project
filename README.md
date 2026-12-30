@@ -8,12 +8,12 @@ Project Checklist is a small single-page web app for keeping a checklist of proj
 - **Edit tasks in place** with the per-row **Edit** button. The inline editor supports **Save** and **Cancel**, Enter to save, and Escape to cancel; blank edits are rejected with an inline, announced error and stay in edit mode. Edits persist across reloads, and storage failures are shown without being overwritten.
 - **Check off or delete tasks** with the checkbox and **Delete** button. Delete moves focus to the next/previous visible task control (skipping an open editor), or back to the input.
 - **Search tasks** as you type with the labelled search field. Matching is case-insensitive after trimming whitespace and combines with All / Active / Done. Escape clears a non-empty query, or use the **Clear** button. Search only changes the visible rows; the full list stays in memory and storage.
-- **Filter tasks** with All / Active / Done controls. The active filter is reflected in the URL (`?filter=active` or `?filter=done`) and restored on reload; search stays in memory and resets on reload. Filtering and searching only change the visible rows; the full list stays in memory and in storage. Empty views have distinct messages, including `No tasks match your search.` when a query matches nothing. The add form stays visible in every view.
+- **Filter tasks** with All / Active / Done controls. The active filter is reflected in the URL (`?filter=active` or `?filter=done`) and restored on reload; invalid `?filter=` values normalize to All and the bad param is removed while preserving other params/hash. Search stays in memory and resets on reload. Filtering and searching only change the visible rows; the full list stays in memory and in storage. Empty views have distinct messages, including `No tasks match your search.` when a query matches nothing. The add form stays visible in every view.
 - **See a remaining count and progress** (`N task(s) left`, plus a progress bar with `X of Y done`). Both use full-list counts regardless of the active filter/search; progress is hidden when there are no tasks.
-- **Undo destructive actions** with the Undo button shown beside the status message for 8 seconds after a successful delete, clear completed, or import replace. The timer pauses while the status row is hovered or focused, and focus returns to the input if Undo disappears while focused. One level is kept in memory only; other actions, storage sync, reload, or closing the tab discard it.
+- **Undo destructive actions** with the Undo button shown beside the status message for 8 seconds after a successful delete, clear completed, or import replace. The timer uses `performance.now()` (monotonic), pauses while the status row is hovered or focused, and focus returns to the input if Undo disappears while focused. One level is kept in memory only; other actions, storage sync, reload, or closing the tab discard it.
 - **Clear completed tasks** with the count-aware **Clear Completed** button. Removal asks for confirmation, preserves active tasks, announces how many were cleared, and focuses the task input.
 - **Auto-save** the list in the current browser. Other open tabs stay in sync through the browser's `storage` event.
-- **Export** the list to a JSON file named `project-checklist-YYYY-MM-DD.json`.
+- **Export** the list to a JSON file named `project-checklist-YYYY-MM-DD.json`. The success status `Exported N task(s).` is shown only when no persistent storage/load/import error is present, so export never overwrites an existing error.
 - **Import** a previously exported JSON file. A valid import replaces the current list after a confirmation prompt and offers Undo. Files that are invalid JSON, use an unsupported version, contain too many tasks (more than 1,000), or are oversized (over 1&nbsp;MiB) are rejected with an error that explains what to fix and leave the current list unchanged.
 - **Protect unreadable data**: if saved data in `localStorage` cannot be parsed, the app backs up the raw value to `project-checklist:v1:backup` and shows an error instead of silently discarding it. A backup is written only when none exists; an existing backup is preserved (first backup wins).
 
@@ -73,7 +73,7 @@ Browser flows are covered by Playwright tests in `e2e/` using Chromium. Install 
 npx playwright install chromium
 ```
 
-Then run the suite; it builds a fresh `dist/` and serves it on port 4174. The current suite has 88 unit tests and 62 Chromium E2E tests across 13 specs (run at the default root and with the subpath setting below):
+Then run the suite; it builds a fresh `dist/` and serves it on port 4174. The current suite has 91 unit tests and 66 Chromium E2E tests across 13 specs (run at the default root and with the subpath setting below):
 
 ```bash
 npm run test:e2e
@@ -103,7 +103,7 @@ npm run preview
 
 `BASE_PATH` defaults to `/` (root hosting). Set it when building for a subpath, such as a GitHub Pages project site: `BASE_PATH=/project-checklist/ npm run build`.
 
-`npm run preview` applies the preview hardening rules: real 404 responses, security headers (including CSP with same-origin scripts/styles/fonts only, plus `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, and COOP/CORP), immutable caching for `/assets/*`, and `no-cache` for HTML. `npm run dev` does not apply these rules. `vite preview` is not a production server, and GitHub Pages cannot set custom response headers; see [Deploy to GitHub Pages](#deploy-to-github-pages). Performance measurements are recorded in [changelog.md](changelog.md).
+`npm run preview` applies the preview hardening rules: real 404 responses, security headers (including CSP with same-origin scripts/styles/fonts only, plus `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, and COOP/CORP), immutable caching for `/assets/*`, and `no-cache` for HTML. `npm run dev` does not apply these rules. `vite preview` is not a production server, and GitHub Pages cannot set custom response headers; see [Deploy to GitHub Pages](#deploy-to-github-pages). Performance measurements are recorded in [changelog.md](changelog.md) (OPT-02..09).
 
 ## Deploy to GitHub Pages
 
@@ -153,4 +153,4 @@ There is also no lint or typecheck command configured.
 | `vite.config.js` | Sets `base` from `BASE_PATH`, registers preview hardening, scopes Vitest |
 | `.github/workflows/deploy.yml` | GitHub Pages verify-then-deploy workflow with pinned actions and Node 24 |
 | `package.json` | Scripts, dev dependencies (Playwright, Vite, Vitest), and Node engines |
-| `changelog.md` | Optimization baseline and OPT-02..08 results |
+| `changelog.md` | Optimization baseline and OPT-02..09 results |

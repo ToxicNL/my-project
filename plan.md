@@ -7,17 +7,18 @@
 - **Implementation:** all planned in-app features (including search, progress,
   and one-level undo), UI/accessibility work, and optimization are complete. No
   additional in-app features are scheduled.
-- **Verification:** `npm test` passes 88/88 unit tests (3 files);
+- **Verification:** `npm test` passes 91/91 unit tests (3 files);
   `npm run test:bench` runs 3 benchmark groups (verbose reporter prints tables);
-  `npm run test:e2e` passes 62/62 Playwright Chromium tests (13 specs) at the
+  `npm run test:e2e` passes 66/66 Playwright Chromium tests (13 specs) at the
   default root and with `BASE_PATH=/project-checklist/`; `npm run build`
   succeeds and final root/subpath builds stay within the OPT-08 asset budgets.
   The live site remains the earlier verified build (HTTP checks and 48/48 live
   browser checks on 2026-12-30) until the next push to `main`; the latest local
-  changes (OPT-08 Phases 0–4 are complete) are verified by the test suite.
+  changes (OPT-08 Phases 0–4 complete + OPT-09 UI/a11y/perf pass) are verified
+  by the test suite.
 - **Pending:** manual screen-reader and real-device checks (see `todo.md`).
 - **Related docs:** [README.md](README.md) covers usage and commands;
-  [changelog.md](changelog.md) records the optimization baseline and OPT-02..07
+  [changelog.md](changelog.md) records the optimization baseline and OPT-02..09
   results plus the OPT-08 baseline and Phase 1–4 results; [todo.md](todo.md)
   tracks remaining manual checks.
 
@@ -136,7 +137,13 @@ no account, server, or backend.
   `touch-action: manipulation` and an intentional tap highlight; fine pointers
   get `overscroll-behavior: none`; headings/supporting text use `text-wrap:
   balance`/`pretty`; counts use `tabular-nums`; `theme-color` matches the page
-  background.
+  background. Forced-colors selected filter styling uses
+  `.task-filters__btn[aria-pressed="true"]::after` inset 2px ring with
+  `2px solid Highlight` border and `border-radius: calc(var(--radius-control) - 2px)`
+  plus `position: relative` on `.task-filters__btn`; explicit
+  `.task-filters__btn:focus-visible { outline: 2px solid Highlight;
+  outline-offset: 2px; }` keeps selected indicator and keyboard focus outline
+  distinct (checkbox forced-colors `appearance: auto` unchanged).
 - Filter controls are native buttons in a `role="group"` labelled **Filter tasks**
   with `aria-pressed` selected state and keyboard operation. Search is a labelled
   `type="search"` input (native cancel button hidden so only the custom **Clear**
@@ -211,19 +218,23 @@ no account, server, or backend.
   `active`, or `done` combined with optional trimmed case-insensitive substring
   search, without mutating the full `tasks` array. `matchesTask(task, filter,
   query)` applies the same rules to one task. The active filter starts from
-  `?filter=active|done` (invalid/absent → `all`), is synced with
-  `history.replaceState` (preserving base path/other params; `all` removes the
-  param), and responds to `popstate`. The search query (`""` default) stays in
-  memory and resets on reload.
+  `?filter=active|done` (invalid/absent → `all`; invalid values normalize to
+  `all` and the invalid param is removed while preserving other params/hash), is
+  synced with `history.replaceState` (preserving base path/other params; `all`
+  removes the param), and responds to `popstate`. `handleFilterPopstate()` only
+  calls `syncFilterToUrl()` when the raw `filter` query param differs from the
+  normalized filter, avoiding redundant `replaceState` on normal popstate. The
+  search query (`""` default) stays in memory and resets on reload.
 - `getTaskStats(tasks)` returns `{ total, completed, remaining }` in one pass;
   `countRemaining(tasks)` counts all incomplete tasks regardless of active
   filter/search; `setTaskDone(tasks, id, done)` immutably updates a task or
   returns `null` for invalid/unknown input; `removeCompleted(tasks)` returns a
   new array containing only incomplete tasks.
 - Progress uses full-list `getTaskStats` counts; undo snapshots (`pendingUndo`)
-  are in-memory one-level task arrays for 8 seconds (paused while the status row
-  is hovered/focused) and are never stored. Import error copy explains the fix
-  and uses `1&nbsp;MiB` for the size limit.
+  are in-memory one-level task arrays for 8 seconds using monotonic
+  `performance.now()` (paused while the status row is hovered/focused) and are
+  never stored. Import error copy explains the fix and uses `1&nbsp;MiB` for the
+  size limit.
 - Unreadable data is backed up to `project-checklist:v1:backup` only if no backup
   exists; an existing backup is preserved (first backup wins).
 - Bump or version the storage key if the task shape changes.
@@ -246,12 +257,12 @@ no account, server, or backend.
 | `playwright.config.js` | Chromium E2E config; builds fresh preview on port 4174 with optional `BASE_PATH` |
 | `public/robots.txt` | Copied to the build root; private indexing (`Disallow: /`) |
 | `public/404.html` | Static not-found page, copied to the build root; base-aware home link |
-| `preview-hardening.js` | Shared base/CSP/security-header/preview helpers and the preview hardening plugin |
+| `preview-hardening.js` | Shared base/CSP/security-header/preview helpers and the preview hardening plugin; `resolveExistingFile()` verifies realpath containment to reject symlinks escaping `dist` (preview-only) |
 | `vite.config.js` | Sets `base` from `BASE_PATH`, registers preview hardening, scopes Vitest |
 | `.github/workflows/deploy.yml` | GitHub Pages verify-then-deploy workflow with pinned actions, Node 24, and timeouts |
 | `package.json` | Scripts, dev dependencies (Playwright, Vite, Vitest), and Node engines `^22.12.0 || >=24.0.0` |
 | `.gitignore` | Ignores `node_modules/`, `dist/`, local files, and Playwright output |
-| `changelog.md` | Optimization baseline, OPT-02..07 results, and OPT-08 baseline/Phase 1–4 measurements |
+| `changelog.md` | Optimization baseline, OPT-02..09 results, and OPT-08 baseline/Phase 1–4 measurements |
 | `README.md` | User-facing overview, usage, commands, and deployment notes |
 | `todo.md` | Completed backlog record and remaining manual checks |
 | `AGENTS.md` | Repository conventions for future agents |
@@ -289,7 +300,7 @@ PowerShell, set `$env:BASE_PATH = '/project-checklist/'` first.
 ## Performance
 
 Optimization work is complete. See [changelog.md](changelog.md) for the baseline
-and OPT-02..07 measurements. Inline-edit open time dropped from ~44 ms to
+and OPT-02..09 measurements. Inline-edit open time dropped from ~44 ms to
 ~2.2 ms (~95% faster) by replacing only the affected row instead of re-rendering
 the full list. In OPT-06, search input events took 1.4 ms for a narrow query and
 7.3–7.6 ms for a worst-case all-match query over 1,000 tasks, in line with
@@ -311,7 +322,16 @@ payload, no debounce added), and export click 1.9 ms / 1,000-task import 72 ms
 wall. Phase 4 final verification reconfirmed 88/88 unit tests, 3/3 benchmark
 groups, 62/62 E2E at root and subpath, 0 CLS, and final asset totals of
 32,110 / 10,339 B root (32,200 / 10,364 B subpath) excluding WOFF2, all within
-budgets. No CrUX field data is available, so measurements are lab-only. Final
+budgets. OPT-09 (this pass): root build excl. WOFF2 32,687 B raw / 10,528 B
+gzip; subpath 32,777 / 10,557; latest bench `setTaskDone` 0.0037 ms,
+`updateTaskText` 0.0038 ms; temp 20k-iteration microbench over 1,000 tasks:
+map-based replacement ~215 ms vs `findIndex`+`slice` ~75 ms; export preserves
+persistent error; invalid `?filter=` normalizes to All; forced-colors selected
+filter ring + focus outline; undo timer uses `performance.now()`; preview
+realpath containment; `renderTasks` prunes id-Set only on tasks-array reference
+change; `getCurrentStats()` caches `getTaskStats` by tasks ref; `findRow` uses
+connected `rowCache` row fast path with query fallback; dead `#status` checks
+removed. No CrUX field data is available, so measurements are lab-only. Final
 asset sizes, full tables, and test counts are recorded in `changelog.md`.
 
 ## Remaining work

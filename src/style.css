@@ -664,6 +664,24 @@ body {
     appearance: auto;
     -webkit-appearance: auto;
   }
+
+  .task-filters__btn {
+    position: relative;
+  }
+
+  .task-filters__btn[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border: 2px solid Highlight;
+    border-radius: calc(var(--radius-control) - 2px);
+    pointer-events: none;
+  }
+
+  .task-filters__btn:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

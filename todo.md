@@ -5,17 +5,23 @@
 All 20 in-app backlog items are implemented and verified. The three original
 **Possible next steps** (edit in place, filters + remaining count, clear
 completed) are complete, along with search, progress, one-level undo, the
-OPT-06 optimization/audit, the OPT-07 Field Ledger redesign, and the OPT-08
+OPT-06 optimization/audit, the OPT-07 Field Ledger redesign, the OPT-08
 optimization (shared parsing/search predicates, Vitest benchmarks, keyed row
-reuse, and Phase 0–4 measurements), Web Interface Guidelines fixes,
-focus/IME/URL updates, and CI/header hardening (see
+reuse, and Phase 0–4 measurements), and the OPT-09 optimization/accessibility
+pass (forced-colors selected filter inset Highlight ring + distinct
+focus-visible outline, export preserves persistent error tone/message, invalid
+`?filter=` URL normalized preserving other params, undo timer uses
+`performance.now()`, preview `resolveExistingFile` realpath containment, JS
+perf: `updateTaskText`/`setTaskDone` findIndex+slice, `getCurrentStats` cache,
+rowCache prune Set, `findRow` fast path, removed dead checks), Web Interface
+Guidelines fixes, focus/IME/URL updates, and CI/header hardening (see
 [changelog.md](changelog.md)). Accounts, cloud sync, and a backend remain out of
 scope.
 
 The site is live at <https://toxicnl.github.io/my-project/> using the default
 GitHub Pages project URL (no custom domain configured) with Pages source set to
-**GitHub Actions**. Verification on 2026-12-30 passed 88/88 unit tests, 3/3
-benchmark groups (`npm run test:bench`), and 62/62 Playwright tests (13 specs) at
+**GitHub Actions**. Verification on 2026-12-30 passed 91/91 unit tests, 3/3
+benchmark groups (`npm run test:bench`), and 66/66 Playwright tests (13 specs) at
 root and `/project-checklist/`. The live deployment remains the earlier verified
 build (48/48 live browser checks and HTTP checks on 2026-12-30) until the next
 push to `main`; the new local changes are verified by the test suite and deploy
@@ -50,6 +56,8 @@ done.
 | UNDO-01 | 8/10 | Undo | Add one-level in-memory Undo for delete, clear completed, and import replace with an 8 s status/button timeout that pauses on status-row hover/focus, contextual aria-labels, focus fallback when cleared, storage-failure handling, and clearing on other actions/sync; drop "can't be undone" confirm copy. | `index.html`, `src/main.js`, `src/style.css`, `e2e/search-progress-undo.spec.js`, `e2e/regressions.spec.js` |
 | OPT-06 | 5/10 | Optimization | Use `setTaskDone`/`matchesTask` in toggle, filter once in `renderTasks`, derive empty state from rendered rows with one stats pass, and merge duplicate 440px media blocks; record 1,000-task audit in changelog. | `src/tasks.js`, `src/main.js`, `src/style.css`, `changelog.md` |
 | OPT-07 | 6/10 | Audit/Design | Field Ledger redesign (pine rail + paper work column, self-hosted Atkinson Hyperlegible Next + OFL, custom checkbox, highlight filters, `content-visibility` rows), inline field errors + `novalidate`, `focusAdjacentRow` editor-skipping focus, IME guards, undo pause/focus fallback, filter URL sync, remove `/` shortcut, actionable copy/`1 MiB`, `:focus-visible`, theme-color/touch/overscroll/text-wrap/tabular nums, preview Permissions-Policy/COOP/CORP, verify-gated SHA-pinned workflow/Node engines, new regression/header tests and docs sync; record OPT-07 measurements. | `index.html`, `src/main.js`, `src/style.css`, `src/assets/fonts/`, `preview-hardening.js`, `.github/workflows/deploy.yml`, `package.json`, `e2e/`, `tests/`, docs |
+| OPT-08 | 5/10 | Optimization | Shared parsing/search predicates, Vitest benchmarks (`npm run test:bench`), keyed row reuse (`rowCache`), Phase 0–4 measurements recorded in `changelog.md`. | `src/tasks.js`, `src/main.js`, `tests/tasks.bench.js`, `vite.config.js`, `changelog.md` |
+| OPT-09 | 5/10 | Opt/Accessibility | Forced-colors selected filter inset Highlight ring + distinct focus-visible outline; export preserves persistent error tone/message; invalid `?filter=` URL normalized preserving other params; undo timer uses `performance.now()`; preview `resolveExistingFile` realpath containment; JS perf: `updateTaskText`/`setTaskDone` findIndex+slice, `getCurrentStats` cache, rowCache prune Set, `findRow` fast path, removed dead checks; new tests: row DOM reuse, export storage error, invalid filter URL, forced-colors pseudo/focus, symlink containment. | `src/tasks.js`, `src/main.js`, `src/style.css`, `preview-hardening.js`, `tests/tasks.test.js`, `tests/preview-hardening.test.js`, `e2e/styles.spec.js`, `e2e/regressions.spec.js`, `e2e/filter.spec.js` |
 
 The original implementation order (edit → count → clear → filter → styles/docs)
 was completed, followed by search → progress → undo → OPT-06 → OPT-07; see the

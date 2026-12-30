@@ -24,13 +24,12 @@ export function updateTaskText(tasks, id, rawText) {
   const text = typeof rawText === "string" ? truncateText(rawText.trim()) : "";
   if (!text) return null;
 
-  let found = false;
-  const updated = tasks.map((task) => {
-    if (task.id !== id) return task;
-    found = true;
-    return { ...task, text };
-  });
-  return found ? updated : null;
+  const index = tasks.findIndex((task) => task.id === id);
+  if (index === -1) return null;
+
+  const updated = tasks.slice();
+  updated[index] = { ...tasks[index], text };
+  return updated;
 }
 
 /**
@@ -47,13 +46,12 @@ export function setTaskDone(tasks, id, done) {
     return null;
   }
 
-  let found = false;
-  const updated = tasks.map((task) => {
-    if (task.id !== id) return task;
-    found = true;
-    return { ...task, done };
-  });
-  return found ? updated : null;
+  const index = tasks.findIndex((task) => task.id === id);
+  if (index === -1) return null;
+
+  const updated = tasks.slice();
+  updated[index] = { ...tasks[index], done };
+  return updated;
 }
 
 /**
