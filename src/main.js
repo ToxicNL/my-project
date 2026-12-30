@@ -6,6 +6,7 @@ import {
   buildExportPayload,
   countRemaining,
   createTask,
+  filterTasks,
   getAddTaskError,
   parseImport,
   removeCompleted,
@@ -88,7 +89,9 @@ function handleAdd(event) {
   tasks = [...tasks, task];
   const saved = saveTasks();
 
-  list.append(buildTaskElement(task));
+  if (activeFilter !== "done") {
+    list.append(buildTaskElement(task));
+  }
   updateEmptyState();
 
   input.value = "";
@@ -149,6 +152,7 @@ function handleFilterClick(event) {
 
   activeFilter = button.dataset.filter;
   updateFilterControls();
+  renderTasks();
 }
 
 function updateFilterControls() {
@@ -264,7 +268,7 @@ function findRow(id) {
 /* ---------- Rendering ---------- */
 
 function renderTasks() {
-  list.replaceChildren(...tasks.map(buildTaskElement));
+  list.replaceChildren(...filterTasks(tasks, activeFilter).map(buildTaskElement));
   updateEmptyState();
 }
 
@@ -345,7 +349,17 @@ function buildTaskElement(task) {
 }
 
 function updateEmptyState() {
-  emptyState.hidden = tasks.length > 0;
+  const visible = filterTasks(tasks, activeFilter);
+  emptyState.hidden = visible.length > 0;
+  if (tasks.length === 0) {
+    emptyState.textContent = "No tasks yet. Add your first one above.";
+  } else if (activeFilter === "active") {
+    emptyState.textContent = "No active tasks. Everything is done.";
+  } else if (activeFilter === "done") {
+    emptyState.textContent = "No completed tasks yet.";
+  } else {
+    emptyState.textContent = "No tasks match this filter.";
+  }
   updateRemainingCount();
   updateClearCompletedButton();
 }
