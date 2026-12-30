@@ -1,6 +1,7 @@
 import "./style.css";
 import {
   MAX_IMPORT_BYTES,
+  MAX_TASKS,
   buildExportPayload,
   createTask,
   parseImport,
@@ -198,7 +199,9 @@ async function handleImport(event) {
     showStatus(
       result.error === "unsupported-version"
         ? "That checklist export uses a version this app doesn't support."
-        : "That file doesn't look like a checklist export.",
+        : result.error === "too-many-tasks"
+          ? `That checklist has too many tasks. Imports must contain ${MAX_TASKS} tasks or fewer.`
+          : "That file doesn't look like a checklist export.",
       "error",
     );
     return;

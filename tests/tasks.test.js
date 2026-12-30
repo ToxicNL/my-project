@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   EXPORT_VERSION,
+  MAX_TASKS,
   MAX_TASK_LENGTH,
   buildExportPayload,
   createTask,
   parseImport,
   parseTasks,
 } from "../src/tasks.js";
+
+function makeTasks(count) {
+  return Array.from({ length: count }, (_, index) => ({ text: `Task ${index}`, done: false }));
+}
 
 describe("createTask", () => {
   it("trims text and creates an undone task with a unique id", () => {
@@ -23,6 +28,14 @@ describe("createTask", () => {
     const task = createTask("x".repeat(MAX_TASK_LENGTH + 25));
 
     expect(task.text).toHaveLength(MAX_TASK_LENGTH);
+  });
+
+  it("does not split a surrogate pair when truncating", () => {
+    const prefix = "a".repeat(MAX_TASK_LENGTH - 1);
+    const task = createTask(`${prefix}😀`);
+
+    expect(task.text).toBe(prefix);
+    expect(task.text).toHaveLength(MAX_TASK_LENGTH - 1);
   });
 
   it("returns null for empty, whitespace-only, or non-string input", () => {
@@ -70,6 +83,18 @@ describe("parseTasks", () => {
 
     expect(parsed[0].text).toHaveLength(MAX_TASK_LENGTH);
     expect(parsed[0].text.startsWith(" ")).toBe(false);
+  });
+
+  it("does not split a surrogate pair when truncating item text", () => {
+    const prefix = "a".repeat(MAX_TASK_LENGTH - 1);
+    const parsed = parseTasks([{ text: `${prefix}😀`, done: false }]);
+
+    expect(parsed[0].text).toBe(prefix);
+  });
+
+  it("accepts up to MAX_TASKS and rejects larger lists", () => {
+    expect(parseTasks(makeTasks(MAX_TASKS))).toHaveLength(MAX_TASKS);
+    expect(parseTasks(makeTasks(MAX_TASKS + 1))).toBeNull();
   });
 
   it("only treats boolean true as done", () => {
@@ -121,6 +146,17 @@ describe("parseImport", () => {
 
   it("classifies unsupported versions separately", () => {
     expect(parseImport({ version: 2, tasks: [{ text: "Future", done: false }] })).toEqual({
+      ok: false,
+      error: "unsupported-version",
+    });
+  });
+
+  it("classifies lists above MAX_TASKS separately", () => {
+    expect(parseImport(makeTasks(MAX_TASKS + 1))).toEqual({
+      ok: false,
+      error: "too-many-tasks",
+    });
+    expect(parseImport({ version: 2, tasks: makeTasks(MAX_TASKS + 1) })).toEqual({
       ok: false,
       error: "unsupported-version",
     });

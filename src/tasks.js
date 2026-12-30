@@ -1,9 +1,10 @@
 export const MAX_TASK_LENGTH = 200;
 export const MAX_IMPORT_BYTES = 1024 * 1024;
+export const MAX_TASKS = 1000;
 export const EXPORT_VERSION = 1;
 
 export function createTask(rawText) {
-  const text = typeof rawText === "string" ? rawText.trim().slice(0, MAX_TASK_LENGTH) : "";
+  const text = typeof rawText === "string" ? truncateText(rawText.trim()) : "";
   if (!text) return null;
 
   return {
@@ -22,19 +23,14 @@ export function parseTasks(data) {
     return null;
   }
 
-  const rawList = Array.isArray(data)
-    ? data
-    : isPlainObject(data) && Array.isArray(data.tasks)
-      ? data.tasks
-      : null;
-
-  if (!rawList) return null;
+  const rawList = getTaskList(data);
+  if (!rawList || rawList.length > MAX_TASKS) return null;
 
   const parsed = [];
   for (const item of rawList) {
     if (!isPlainObject(item) || typeof item.text !== "string") return null;
 
-    const text = item.text.trim().slice(0, MAX_TASK_LENGTH);
+    const text = truncateText(item.text.trim());
     if (!text) return null;
 
     parsed.push({
@@ -55,6 +51,11 @@ export function parseImport(data) {
     return { ok: false, error: "unsupported-version" };
   }
 
+  const rawList = getTaskList(data);
+  if (rawList && rawList.length > MAX_TASKS) {
+    return { ok: false, error: "too-many-tasks" };
+  }
+
   const tasks = parseTasks(data);
   return tasks ? { ok: true, tasks } : { ok: false, error: "invalid" };
 }
@@ -65,6 +66,24 @@ export function buildExportPayload(tasks, now = new Date()) {
     exportedAt: now.toISOString(),
     tasks: tasks.map(({ text, done }) => ({ text, done })),
   };
+}
+
+function getTaskList(data) {
+  if (Array.isArray(data)) return data;
+  if (isPlainObject(data) && Array.isArray(data.tasks)) return data.tasks;
+  return null;
+}
+
+function truncateText(text) {
+  if (text.length <= MAX_TASK_LENGTH) return text;
+
+  let cut = MAX_TASK_LENGTH;
+  const last = text.charCodeAt(cut - 1);
+  const next = text.charCodeAt(cut);
+  if (last >= 0xd800 && last <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
+    cut -= 1;
+  }
+  return text.slice(0, cut);
 }
 
 function makeId() {

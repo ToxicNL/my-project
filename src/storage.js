@@ -56,6 +56,9 @@ export function backupUnreadableData(storage, raw) {
   if (!storage || typeof raw !== "string") return false;
 
   try {
+    const existing = storage.getItem(BACKUP_KEY);
+    if (existing != null) return existing === raw;
+
     storage.setItem(BACKUP_KEY, raw);
     return true;
   } catch {

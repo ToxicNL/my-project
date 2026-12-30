@@ -130,6 +130,20 @@ describe("backupUnreadableData", () => {
     expect(storage.getItem(BACKUP_KEY)).toBe(raw);
   });
 
+  it("preserves an existing backup with different unreadable data", () => {
+    const storage = memoryStorage({ [BACKUP_KEY]: "{first" });
+
+    expect(backupUnreadableData(storage, "{second")).toBe(false);
+    expect(storage.getItem(BACKUP_KEY)).toBe("{first");
+  });
+
+  it("treats an identical existing backup as already saved", () => {
+    const storage = memoryStorage({ [BACKUP_KEY]: "{broken" });
+
+    expect(backupUnreadableData(storage, "{broken")).toBe(true);
+    expect(storage.getItem(BACKUP_KEY)).toBe("{broken");
+  });
+
   it("returns false when the backup cannot be written", () => {
     expect(backupUnreadableData(null, "{broken")).toBe(false);
 
