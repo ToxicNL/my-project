@@ -8,6 +8,7 @@ import {
   getAddTaskError,
   parseImport,
   parseTasks,
+  updateTaskText,
 } from "../src/tasks.js";
 
 function makeTasks(count) {
@@ -44,6 +45,48 @@ describe("createTask", () => {
     expect(createTask("   ")).toBeNull();
     expect(createTask(null)).toBeNull();
     expect(createTask(42)).toBeNull();
+  });
+});
+
+describe("updateTaskText", () => {
+  const tasks = [
+    { id: "first", text: "First", done: false },
+    { id: "second", text: "Second", done: true },
+  ];
+
+  it("trims and updates only the matching task without mutating the input", () => {
+    const updated = updateTaskText(tasks, "first", "  Renamed task  ");
+
+    expect(updated).toEqual([
+      { id: "first", text: "Renamed task", done: false },
+      { id: "second", text: "Second", done: true },
+    ]);
+    expect(updated).not.toBe(tasks);
+    expect(updated[0]).not.toBe(tasks[0]);
+    expect(tasks[0].text).toBe("First");
+  });
+
+  it("preserves id and done state", () => {
+    const updated = updateTaskText(tasks, "second", "Still done");
+
+    expect(updated[1]).toEqual({ id: "second", text: "Still done", done: true });
+  });
+
+  it("caps text at MAX_TASK_LENGTH without splitting surrogate pairs", () => {
+    const prefix = "a".repeat(MAX_TASK_LENGTH - 1);
+    const updated = updateTaskText(tasks, "first", `${prefix}😀extra`);
+
+    expect(updated[0].text).toBe(prefix);
+    expect(updated[0].text).toHaveLength(MAX_TASK_LENGTH - 1);
+  });
+
+  it("returns null for blank, non-string, unknown-id, or invalid input", () => {
+    expect(updateTaskText(tasks, "first", "")).toBeNull();
+    expect(updateTaskText(tasks, "first", "   ")).toBeNull();
+    expect(updateTaskText(tasks, "first", null)).toBeNull();
+    expect(updateTaskText(tasks, "missing", "Renamed")).toBeNull();
+    expect(updateTaskText(tasks, "", "Renamed")).toBeNull();
+    expect(updateTaskText(null, "first", "Renamed")).toBeNull();
   });
 });
 

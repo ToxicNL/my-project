@@ -15,6 +15,25 @@ export function createTask(rawText) {
 }
 
 /**
+ * Returns a new task list with the matching task's text updated.
+ * Returns null when the id is unknown or the new text is empty.
+ */
+export function updateTaskText(tasks, id, rawText) {
+  if (!Array.isArray(tasks) || typeof id !== "string" || !id) return null;
+
+  const text = typeof rawText === "string" ? truncateText(rawText.trim()) : "";
+  if (!text) return null;
+
+  let found = false;
+  const updated = tasks.map((task) => {
+    if (task.id !== id) return task;
+    found = true;
+    return { ...task, text };
+  });
+  return found ? updated : null;
+}
+
+/**
  * Returns why a new task cannot be added, or null when it can.
  * Empty input is reported before the task cap.
  */
