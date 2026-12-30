@@ -211,8 +211,13 @@ base URL from the same variable.
   `reviewer`/`tester`/`docs`/`explore` with permissions and step limits);
   `prompts/reviewer.txt` — strict `@reviewer` system prompt; `opencode.json` is
   the single source of truth for the subagents (`tester`/`docs` system prompts
-  live there too). `.agents/skills/` + `skills-lock.json` — installed agent
-  skills (tooling, not app code); see the Subagent Delegation Policy above.
+  live there too), and its `$schema` points to the vendored, fully local
+  `.opencode/opencode.schema.json` (the models.dev `Model` definition is inlined
+  so no remote `$ref` is fetched; when refreshing, re-vendor
+  `https://opencode.ai/config.json` and re-inline `$defs.Model` from
+  `https://models.dev/model-schema.json`).
+  `.agents/skills/` + `skills-lock.json` — installed agent skills (tooling, not
+  app code); see the Subagent Delegation Policy above.
   Generated/ignored folders: `dist/`, `node_modules/`, `test-results/`,
   `playwright-report/`, `blob-report/`; do not edit generated output by hand.
 

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://opencode.ai/config.json",
+  "$schema": "./.opencode/opencode.schema.json",
   "formatter": false,
   "watcher": {
     "ignore": [
