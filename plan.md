@@ -189,7 +189,7 @@ Implemented and verified in the app:
   focus-visible states, target sizes, and reduced motion.
 - Keyboard flow verified on the preview build; no console errors, exceptions,
   or CSP violations.
-- `npm test` passes all 75 unit tests (3 files); `npm run test:e2e` passes all 30
+- `npm test` passes all 75 unit tests (3 files); `npm run test:e2e` passes all 39
   Playwright Chromium tests at the default root and with
   `BASE_PATH=/project-checklist/`; `npm run build` succeeds.
 
@@ -282,6 +282,57 @@ and 48 px coarse-pointer targets, keyboard focus-visible outlines, and
 reduced-motion behavior. `npm test` passes 75 tests and `npm run test:e2e`
 passes 36 tests; existing preview-hardening specs still confirm CSP-compatible
 assets with immutable `/assets/*` caching.
+
+### OPT-04 result
+
+- Below 440px, normal task rows now wrap: `.task__actions` stacks below the
+  full-width task text, so long 200-character tasks use the mobile width instead
+  of a ~110px label column. Desktop layouts are unchanged.
+- `e2e/ux.spec.js` adds 3 tests (39 E2E tests across 11 specs): no horizontal
+  overflow and long-task wrapping at 320/768/1280px, Tab order through form,
+  filters, task controls, and footer actions, and status wrapping at 320px.
+
+### OPT-05 final quality gate
+
+Reran the final audit against fresh root and subpath preview builds on port 4178
+with the temporary script removed afterwards (measured at `b144e89`):
+
+| Metric | Baseline root / subpath | Final root / subpath |
+| --- | --- | --- |
+| Build raw / gzip total | 22,233 / 7,558 B; 22,287 / 7,571 B | 22,105 / 7,611 B; 22,159 / 7,624 B |
+| `index.html` raw / gzip | 3,797 / 1,343 B; 3,833 / 1,349 B | 3,797 / 1,344 B; 3,833 / 1,350 B |
+| JS raw / gzip | 11,447 / 3,977 B (both) | 11,559 / 4,014 B (both) |
+| CSS raw / gzip | 6,520 / 1,919 B (both) | 6,280 / 1,934 B (both) |
+| Empty DCL / load | 44.4 / 44.5 ms; 23.5 / 24.9 ms | 44.4 / 44.5 ms; 41.9 / 41.9 ms |
+| 1,000-row render-ready / DCL | 96.6 / 56.7 ms; 93.8 / 40.1 ms | 97.0 / 56.4 ms; 102.2 / 43.0 ms |
+| Toggle 1 task (median) | 0.3 ms; 0.3 ms | 0.3 ms; 0.5 ms |
+| Filter All render 1,000 rows (median) | 7.7 ms; 8.2 ms | 7.4 ms; 8.8 ms |
+| Filter Active render 999 rows (median) | 7.7 ms; 8.6 ms | 7.4 ms; 8.0 ms |
+| Open inline edit (median) | 43.9 ms; 44.2 ms | 2.3 ms; 2.4 ms |
+| Cancel inline edit (median) | not measured | 2.1 ms; 2.0 ms |
+| Delete 1 task | 2.1 ms; 2.1 ms | 2.0 ms; 2.3 ms |
+
+Results:
+
+- Edit open dropped ~95% (43.9 → 2.3 ms root; 44.2 → 2.4 ms subpath) by
+  replacing only the affected rows instead of re-rendering the full list.
+  Filter, toggle, delete, and load timings stayed within noise.
+- CSS raw size dropped by 240 B from the baseline (6,520 → 6,280 B); gzip is
+  +15 B vs baseline because OPT-04 added mobile stacking rules (OPT-03 alone
+  was 6,175 / 1,908 B). JS grew by 112 B raw / 37 B gzip for the targeted edit
+  replacement and helper. Total root raw size is 128 B smaller; gzip is 53 B
+  larger than baseline.
+- Final preview and quality checks pass for root and subpath: `200`, full CSP
+  and security headers, HTML `no-cache`, immutable `/assets/*`, real `404`s,
+  `robots.txt` private, no canonical/sitemap, CSP meta synced with headers,
+  zero console/page/request/CSP issues, zero unlabeled visible controls, and
+  unchanged passing contrast ratios (text 15.7:1, muted 4.96:1, control border
+  3.9:1, placeholder 4.83:1, accent 5.17:1, danger 6.47:1, success 5.02:1).
+- Final verification: `npm test` passes **75/75** unit tests (3 files);
+  `npm run test:e2e` passes **39/39** tests across 11 specs at the default root
+  and with `BASE_PATH=/project-checklist/`; `npm run build` succeeds.
+  No regressions found; optimization is complete. Remaining work is external
+  deployment and manual assistive-technology/device checks.
 
 ## Possible next steps (not scheduled)
 

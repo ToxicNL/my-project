@@ -74,7 +74,8 @@ base URL from the same variable.
   `--control-border-hover` (≥3:1 contrast); `.btn--primary` and selected filters
   use accent styling. Lighter `--border` is decorative only. `.task__editor-input`
   uses danger styles for `[aria-invalid="true"]`; `.btn:disabled` stays readable
-  without opacity dimming. Respects `prefers-reduced-motion`.
+  without opacity dimming. Below 440px, `.task__actions` stack below the
+  full-width task text. Respects `prefers-reduced-motion`.
 - `tests/` — Vitest unit tests for `tasks.js` (`tasks.test.js`), `storage.js`
   (`storage.test.js`), and `preview-hardening.js` (`preview-hardening.test.js`).
   They run in the Node environment (storage tests use fake storage). Vitest is
@@ -82,7 +83,7 @@ base URL from the same variable.
   `e2e/` are not collected by `npm test`. The suite currently has 75 tests.
 - `e2e/` — Playwright browser tests for keyboard flows, editing, counts,
   clearing, filters, persistence/tab sync, import/export, preview hardening, and
-  built deployment files (9 specs, 30 tests). They run against a freshly built
+  built deployment files (11 specs, 39 tests). They run against a freshly built
   preview via `npm run test:e2e`.
 - `playwright.config.js` — Chromium only, `testDir: "e2e"`, and a webServer that
   builds and serves `vite preview` on `127.0.0.1:4174` with
