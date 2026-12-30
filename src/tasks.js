@@ -54,8 +54,9 @@ export function parseTasks(data) {
 }
 
 /**
- * Classifies import input so the UI can explain why unsupported versions fail.
- * Returns { ok: true, tasks } or { ok: false, error: "unsupported-version" | "invalid" }.
+ * Classifies import input so the UI can explain why imports fail.
+ * Returns { ok: true, tasks } or
+ * { ok: false, error: "unsupported-version" | "too-many-tasks" | "invalid" }.
  */
 export function parseImport(data) {
   if (isPlainObject(data) && Object.hasOwn(data, "version") && data.version !== EXPORT_VERSION) {

@@ -123,4 +123,7 @@ function sendNotFound(req, res, html) {
 
 export default defineConfig({
   plugins: [previewHardeningPlugin()],
+  test: {
+    include: ["tests/**/*.test.js"],
+  },
 });

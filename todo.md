@@ -1,0 +1,44 @@
+# Prioritized todo list (from plan.md)
+
+## Scope
+
+The executable items in `plan.md` are the three **Possible next steps (not scheduled)**: edit in place, filters + remaining count, and clear completed. They also still appear under **Deliberately out of scope for now**; this list treats “Possible next steps” as the candidate backlog, so each would need to be moved into scope before implementation. Accounts/cloud/backend stay excluded.
+
+**Urgency scale:** 1–10, relative to this optional backlog (10 = most urgent). Each change includes its unit tests (`npm test`) and a Playwright/browser check (`npm run test:e2e`) as part of done. No new npm dependencies.
+
+## Todo list (highest urgency first)
+
+| ID | Score | Area | Individual change | Files |
+| --- | --- | --- | --- | --- |
+| EDIT-01 | 8/10 | Edit in place | Add `updateTaskText(tasks, id, rawText)` pure helper: trim, reject empty text or unknown id, cap at 200 chars (surrogate-safe), preserve `id`/`done`, immutable; unit tests. | `src/tasks.js`, `tests/tasks.test.js` |
+| EDIT-02 | 8/10 | Edit in place | Add a per-row **Edit** button (`aria-label='Edit "<task>"'`) and an inline editor with Save/Cancel; wire via list event delegation; focus the edit input on open. | `src/main.js`, `src/style.css` |
+| EDIT-03 | 8/10 | Edit in place | Keyboard and error behavior: Enter saves, Escape cancels; blank text shows an error status and `aria-invalid` and stays in edit mode; restore focus to Edit; prevent accidental toggle/delete while editing. | `src/main.js` |
+| EDIT-04 | 7/10 | Edit in place | Persist edits through `saveTasks()`, update the row text in place, show `"Task updated."` only when saving succeeded, and keep storage-failure errors visible; verify reload. | `src/main.js` |
+| COUNT-01 | 7/10 | Remaining count | Show a visible remaining-task count (`N task(s) left`) based on all incomplete tasks regardless of active filter; update after add/toggle/delete/edit/import/clear/storage sync. | `index.html`, `src/main.js` |
+| CLEAR-01 | 7/10 | Clear completed | Confirm bulk removal with the count, then save/render and announce `"Cleared N completed task(s)."`; storage failure wins; move focus to `#task-input`; update count/filter/disabled state. | `src/main.js` |
+| COUNT-02 | 6/10 | Remaining count | Add pure `countRemaining(tasks)` (or `getTaskCounts`) with tests for 0, 1, many, and mixed done states. | `src/tasks.js`, `tests/tasks.test.js` |
+| FILTER-01 | 6/10 | Filters | Render only tasks matching the active filter while keeping the full `tasks` array in memory and storage; show distinct empty states for no active/no completed tasks; keep the add form visible. | `src/main.js` |
+| FILTER-02 | 6/10 | Filters | Integrate filter state with add/toggle/delete/edit/import/clear/storage sync; default to All on reload; move focus when toggling or clearing removes the focused row from the current view. | `src/main.js` |
+| CLEAR-02 | 6/10 | Clear completed | Add pure `removeCompleted(tasks)` helper with tests (immutable, keeps incomplete tasks, handles none/all). | `src/tasks.js`, `tests/tasks.test.js` |
+| FILTER-03 | 5/10 | Filters | Add pure `filterTasks(tasks, filter)` for `all`, `active`, and `done` with tests. | `src/tasks.js`, `tests/tasks.test.js` |
+| FILTER-04 | 5/10 | Filters | Add accessible All/Active/Done controls with selected state (`aria-pressed` or a radio group) and keyboard operation. | `index.html`, `src/main.js` |
+| CLEAR-03 | 5/10 | Clear completed | Add a Clear completed button to footer actions; disable it when there are no completed tasks; avoid focus loss when it becomes disabled; use a count-aware label. | `index.html`, `src/main.js` |
+| UI-01 | 5/10 | All new UI | Style the inline editor, filters, count, and disabled clear button with existing contrast tokens, focus-visible, 44/48 px targets, and reduced-motion support. | `src/style.css` |
+| DOC-01 | 2/10 | Docs | Update `plan.md` status/scope, `README.md`, and `AGENTS.md` conventions once the features land. | `plan.md`, `README.md`, `AGENTS.md` |
+
+## Blocked / not executable yet
+
+These are on `plan.md` but cannot be completed without something outside the codebase:
+
+- **Determine production origin and hosting platform** — needs your decision; blocks the next two items.
+- **Canonical link, `public/sitemap.xml`, and `robots.txt` `Sitemap:` line** — blocked until the production origin is known.
+- **Mirror preview 404/security-header/cache behavior on the production host; HSTS over HTTPS** — blocked until the host is known; `vite.config.js` only covers preview.
+- **Manual screen-reader and real-device checks** — needs a human with assistive technology/hardware.
+
+## Suggested order
+
+1. Edit in place: `EDIT-01` → `EDIT-02` → `EDIT-03` → `EDIT-04` (highest user value).
+2. Remaining-task count: `COUNT-02` → `COUNT-01` (small, visible win).
+3. Clear completed: `CLEAR-02` → `CLEAR-03` → `CLEAR-01` (needs safe bulk-delete confirmation).
+4. Filters: `FILTER-03` → `FILTER-04` → `FILTER-01` → `FILTER-02` (largest state-management change; build after edit/count/clear so they integrate once).
+5. Finish each feature with `UI-01` styling and update docs with `DOC-01`.

@@ -15,10 +15,11 @@ no account, server, or backend.
 - Keep other open tabs in sync through the browser's `storage` event.
 - **Export** the list to a JSON file (`project-checklist-YYYY-MM-DD.json`).
 - **Import** a previously exported JSON file, replacing the current list after a
-  confirmation prompt. Invalid or oversized files are rejected with an inline
-  message and leave the current list untouched.
+  confirmation prompt. Invalid, unsupported-version, too-many-tasks, or oversized
+  files are rejected with an inline message and leave the current list untouched.
 - If saved data is ever unreadable, back it up under
-  `project-checklist:v1:backup` and show an error rather than silently discarding it.
+  `project-checklist:v1:backup` only when no backup exists (existing backups are
+  preserved), and show an error rather than silently discarding it.
 
 ### Deliberately out of scope for now
 
@@ -39,11 +40,13 @@ no account, server, or backend.
 | `src/style.css` | Styling (single stylesheet, ≥3:1 control borders, reduced-motion support) |
 | `tests/tasks.test.js` | Unit tests for task rules, add validation, and import validation |
 | `tests/storage.test.js` | Unit tests for storage load/save/backup behavior |
+| `e2e/` | Playwright browser tests for keyboard, validation, persistence, import/export, and preview hardening |
+| `playwright.config.js` | Chromium E2E config; builds fresh preview on port 4174 |
 | `public/robots.txt` | Copied to the build root |
 | `public/404.html` | Static not-found page, copied to the build root |
 | `vite.config.js` | Preview-only hardening: real 404s, security headers, asset caching |
-| `package.json` | Scripts and dev dependencies (Vite, Vitest) |
-| `.gitignore` | Ignores `node_modules/`, `dist/`, local files |
+| `package.json` | Scripts and dev dependencies (Playwright, Vite, Vitest) |
+| `.gitignore` | Ignores `node_modules/`, `dist/`, local files, Playwright output |
 
 Generated folders (`node_modules/`, `dist/`) are not edited by hand.
 
@@ -64,6 +67,10 @@ Other commands:
 | `npm run preview` | Serve the built `dist/` locally |
 | `npm test` | Run the Vitest suite once |
 | `npm run test:watch` | Run Vitest in watch mode |
+| `npm run test:e2e` | Build and run the Chromium Playwright suite against preview on port 4174 |
+
+Install the Playwright browser once per machine with
+`npx playwright install chromium` before the first E2E run.
 
 ## Data conventions
 
@@ -71,18 +78,26 @@ Other commands:
 - Export payload: `{ version: 1, exportedAt, tasks: [{ text, done }] }`.
 - Import accepts an exported object or a plain array; task text is trimmed and
   capped at 200 characters, and `done` is coerced to a boolean.
+- `parseImport` classifies failures as `unsupported-version`, `too-many-tasks`,
+  or `invalid`.
 - Imported file size limit: 1 MiB.
 - Task limit: `MAX_TASKS` (1,000); additions are blocked before state changes.
+- Unreadable data is backed up to `project-checklist:v1:backup` only if no backup
+  exists; an existing backup is preserved (first backup wins).
 - Bump or version the storage key if the task shape changes.
 
 ## Accessibility and preview hardening
 
-- The input and secondary buttons use `--control-border` / `--control-border-hover`
-  (≥3:1 contrast); lighter `--border` is decorative only.
-- `autofocus` was removed so initial focus stays on the document and the first
-  Tab reaches the task input.
+- The task input and `.btn` controls use `--control-border`/
+  `--control-border-hover` (≥3:1 contrast), with `.btn--primary` using the accent
+  border; lighter `--border` is decorative only.
+- Initial focus stays on the document (no `autofocus`), so the first Tab reaches
+  the task input.
 - `npm run preview` serves real 404s, sends CSP and security headers, caches
-  `/assets/*` immutably, and serves HTML with `no-cache`.
+  `/assets/*` immutably, and serves HTML with `no-cache`. The CSP allows
+  same-origin scripts and styles only: no inline scripts/styles/handlers or
+  external CDNs, and `data:` URLs only for images. `npm run dev` does not apply
+  these rules.
 - `vite preview` is not a production server. The production host must mirror
   the 404, header, and caching rules; HSTS should be enabled only over HTTPS.
 
@@ -96,7 +111,8 @@ Implemented and verified in the app:
   messages; add/delete success statuses never overwrite storage failures.
 - Keyboard flow verified on the preview build; no console errors, exceptions,
   or CSP violations.
-- `npm test` passes all 44 unit tests; `npm run build` succeeds.
+- `npm test` passes all 44 unit tests; `npm run test:e2e` passes the Playwright
+  Chromium suite; `npm run build` succeeds.
 
 Still pending before production:
 
