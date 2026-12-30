@@ -6,6 +6,7 @@ import {
   buildExportPayload,
   countRemaining,
   createTask,
+  filterTasks,
   getAddTaskError,
   parseImport,
   parseTasks,
@@ -300,6 +301,32 @@ describe("removeCompleted", () => {
     expect(removeCompleted(open)).toEqual(open);
     expect(removeCompleted(open)).not.toBe(open);
     expect(removeCompleted(done)).toEqual([]);
+  });
+});
+
+describe("filterTasks", () => {
+  const tasks = [
+    { id: "1", text: "Active one", done: false },
+    { id: "2", text: "Done one", done: true },
+    { id: "3", text: "Active two", done: false },
+  ];
+
+  it("returns a new array with all tasks for all and invalid input", () => {
+    const all = filterTasks(tasks, "all");
+
+    expect(all).toEqual(tasks);
+    expect(all).not.toBe(tasks);
+    expect(filterTasks(null, "all")).toEqual([]);
+    expect(filterTasks("not an array", "active")).toEqual([]);
+  });
+
+  it("filters active and done tasks while preserving order", () => {
+    expect(filterTasks(tasks, "active").map((task) => task.id)).toEqual(["1", "3"]);
+    expect(filterTasks(tasks, "done").map((task) => task.id)).toEqual(["2"]);
+  });
+
+  it("returns an empty list for an unknown filter", () => {
+    expect(filterTasks(tasks, "someday")).toEqual([]);
   });
 });
 

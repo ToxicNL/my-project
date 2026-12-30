@@ -101,6 +101,14 @@ export function removeCompleted(tasks) {
   return tasks.filter((task) => !task.done);
 }
 
+export function filterTasks(tasks, filter = "all") {
+  if (!Array.isArray(tasks)) return [];
+  if (filter === "all") return tasks.slice();
+  if (filter === "active") return tasks.filter((task) => !task.done);
+  if (filter === "done") return tasks.filter((task) => task.done);
+  return [];
+}
+
 export function buildExportPayload(tasks, now = new Date()) {
   return {
     version: EXPORT_VERSION,
