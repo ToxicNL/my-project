@@ -36,11 +36,14 @@ const clearCompletedBtn = document.querySelector("#clear-completed-btn");
 const importInput = document.querySelector("#import-input");
 const statusEl = document.querySelector("#status");
 const remainingCountEl = document.querySelector("#remaining-count");
+const filterBar = document.querySelector("#task-filters");
+const filterButtons = [...filterBar.querySelectorAll("[data-filter]")];
 
 const storage = getStorage();
 const loaded = loadTasks(storage);
 let tasks = loaded.tasks;
 let editingId = null;
+let activeFilter = "all";
 let statusTimer;
 
 init();
@@ -57,6 +60,7 @@ function init() {
   list.addEventListener("submit", handleEditSubmit);
   list.addEventListener("keydown", handleEditKeydown);
   list.addEventListener("input", handleEditInput);
+  filterBar.addEventListener("click", handleFilterClick);
   exportBtn.addEventListener("click", handleExport);
   importBtn.addEventListener("click", () => importInput.click());
   clearCompletedBtn.addEventListener("click", handleClearCompleted);
@@ -138,6 +142,20 @@ function handleDelete(event) {
 }
 
 /* ---------- Edit in place ---------- */
+
+function handleFilterClick(event) {
+  const button = event.target.closest("[data-filter]");
+  if (!button) return;
+
+  activeFilter = button.dataset.filter;
+  updateFilterControls();
+}
+
+function updateFilterControls() {
+  for (const button of filterButtons) {
+    button.setAttribute("aria-pressed", String(button.dataset.filter === activeFilter));
+  }
+}
 
 function handleClearCompleted() {
   const completed = tasks.filter((task) => task.done).length;
