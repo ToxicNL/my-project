@@ -114,12 +114,25 @@ function handleToggle(event) {
   if (!task) return;
 
   const done = checkbox.checked;
-  tasks = tasks.map((item) => (item.id === task.id ? { ...item, done } : item));
-  row.classList.toggle("task--done", done);
-  updateRemainingCount();
-  updateClearCompletedButton();
+  const updatedTask = { ...task, done };
+  const stillVisible = filterTasks([updatedTask], activeFilter).length > 0;
+  const nextRow = row.nextElementSibling || row.previousElementSibling;
+  const hadFocus = row.contains(document.activeElement);
 
+  tasks = tasks.map((item) => (item.id === task.id ? updatedTask : item));
   clearStatus();
+
+  if (!stillVisible) {
+    row.remove();
+    updateEmptyState();
+    if (hadFocus) {
+      (nextRow?.querySelector(".task__checkbox") ?? input)?.focus();
+    }
+  } else {
+    row.classList.toggle("task--done", done);
+    updateEmptyState();
+  }
+
   saveTasks();
 }
 
@@ -151,6 +164,7 @@ function handleFilterClick(event) {
   if (!button) return;
 
   activeFilter = button.dataset.filter;
+  editingId = null;
   updateFilterControls();
   renderTasks();
 }
@@ -456,6 +470,7 @@ async function handleImport(event) {
   }
 
   tasks = imported;
+  editingId = null;
   const saved = saveTasks();
   renderTasks();
 
@@ -516,6 +531,7 @@ function handleStorageSync(event) {
 
   if (event.key === null || event.newValue === null) {
     tasks = [];
+    editingId = null;
     clearStatus();
     renderTasks();
     return;
@@ -531,6 +547,7 @@ function handleStorageSync(event) {
   }
 
   tasks = incoming;
+  editingId = null;
   clearStatus();
   renderTasks();
 }

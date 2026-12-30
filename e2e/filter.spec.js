@@ -88,3 +88,120 @@ test("filter views show distinct empty states and keep the add form visible", as
   await expect(emptyState).toHaveText("No completed tasks yet.");
   await expect(page.locator("#task-form")).toBeVisible();
 });
+
+test("toggling removes rows from the active view and moves focus predictably", async ({ page }) => {
+  await page.goto("./");
+  const input = page.locator("#task-input");
+  for (const name of ["First", "Second", "Third"]) {
+    await input.fill(name);
+    await input.press("Enter");
+  }
+  const group = page.getByRole("group", { name: "Filter tasks" });
+  const activeButton = group.getByRole("button", { name: "Active", exact: true });
+
+  await activeButton.click();
+  await page.getByRole("checkbox", { name: "First" }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("checkbox", { name: "First" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Second" })).toBeFocused();
+
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("checkbox", { name: "Second" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Third" })).toBeFocused();
+
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("checkbox", { name: "Third" })).toHaveCount(0);
+  await expect(page.locator("#empty-state")).toHaveText("No active tasks. Everything is done.");
+  await expect(input).toBeFocused();
+
+  await group.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.locator(".task")).toHaveCount(3);
+  await page.getByRole("checkbox", { name: "Third" }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("checkbox", { name: "Third" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Second" })).toBeFocused();
+});
+
+test("edit, delete, import, clear, storage sync, and reload respect the active filter", async ({
+  page,
+  context,
+}) => {
+  const secondPage = await context.newPage();
+  await page.goto("./");
+  const input = page.locator("#task-input");
+  for (const name of ["Active task", "Done task"]) {
+    await input.fill(name);
+    await input.press("Enter");
+  }
+  await page.getByRole("checkbox", { name: "Done task" }).check();
+  const group = page.getByRole("group", { name: "Filter tasks" });
+  const activeButton = group.getByRole("button", { name: "Active", exact: true });
+  const doneButton = group.getByRole("button", { name: "Done", exact: true });
+  const emptyState = page.locator("#empty-state");
+
+  await activeButton.click();
+  await expect(page.getByRole("checkbox", { name: "Active task" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Done task" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: 'Edit "Active task"' }).click();
+  await page.locator(".task__editor-input").fill("Edited active");
+  await page.locator(".task__editor-input").press("Enter");
+  await expect(page.getByRole("checkbox", { name: "Edited active" })).toBeVisible();
+  await expect(activeButton).toHaveAttribute("aria-pressed", "true");
+
+  await doneButton.click();
+  await expect(page.getByRole("checkbox", { name: "Done task" })).toBeVisible();
+  await page.getByRole("button", { name: 'Delete "Done task"' }).click();
+  await expect(page.getByRole("checkbox", { name: "Done task" })).toHaveCount(0);
+  await expect(emptyState).toHaveText("No completed tasks yet.");
+
+  const importDialogPromise = page.waitForEvent("dialog");
+  await page.locator("#import-input").setInputFiles({
+    name: "import.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        version: 1,
+        tasks: [
+          { text: "Imported active", done: false },
+          { text: "Imported done", done: true },
+        ],
+      }),
+    ),
+  });
+  const importDialog = await importDialogPromise;
+  await importDialog.accept();
+  await expect(page.locator("#status")).toHaveText("Imported 2 tasks.");
+  await expect(page.getByRole("checkbox", { name: "Imported done" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Imported active" })).toHaveCount(0);
+
+  let clearDialogMessage = "";
+  page.once("dialog", async (dialog) => {
+    clearDialogMessage = dialog.message();
+    await dialog.accept();
+  });
+  await page.locator("#clear-completed-btn").click();
+  expect(clearDialogMessage).toBe("Clear 1 completed task? This can't be undone.");
+  await expect(emptyState).toHaveText("No completed tasks yet.");
+  await expect(page.locator("#remaining-count")).toHaveText("1 task left");
+  await expect(page.locator("#clear-completed-btn")).toBeDisabled();
+  await expect(input).toBeFocused();
+
+  await secondPage.goto("./");
+  await secondPage.locator("#task-input").fill("Synced done");
+  await secondPage.locator("#task-input").press("Enter");
+  await secondPage.getByRole("checkbox", { name: "Synced done" }).check();
+  await expect(page.getByRole("checkbox", { name: "Synced done" })).toBeVisible();
+  await secondPage.getByRole("checkbox", { name: "Synced done" }).uncheck();
+  await expect(page.getByRole("checkbox", { name: "Synced done" })).toHaveCount(0);
+  await expect(emptyState).toHaveText("No completed tasks yet.");
+
+  await page.reload();
+  await expect(group.getByRole("button", { name: "All", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator(".task")).toHaveCount(2);
+  await expect(page.getByRole("checkbox", { name: "Imported active" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Synced done" })).toBeVisible();
+});
