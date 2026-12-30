@@ -31,6 +31,7 @@ const list = document.querySelector("#task-list");
 const emptyState = document.querySelector("#empty-state");
 const exportBtn = document.querySelector("#export-btn");
 const importBtn = document.querySelector("#import-btn");
+const clearCompletedBtn = document.querySelector("#clear-completed-btn");
 const importInput = document.querySelector("#import-input");
 const statusEl = document.querySelector("#status");
 const remainingCountEl = document.querySelector("#remaining-count");
@@ -107,6 +108,7 @@ function handleToggle(event) {
   tasks = tasks.map((item) => (item.id === task.id ? { ...item, done } : item));
   row.classList.toggle("task--done", done);
   updateRemainingCount();
+  updateClearCompletedButton();
 
   clearStatus();
   saveTasks();
@@ -307,11 +309,22 @@ function buildTaskElement(task) {
 function updateEmptyState() {
   emptyState.hidden = tasks.length > 0;
   updateRemainingCount();
+  updateClearCompletedButton();
 }
 
 function updateRemainingCount() {
   const remaining = countRemaining(tasks);
   remainingCountEl.textContent = `${remaining} task${plural(remaining)} left`;
+}
+
+function updateClearCompletedButton() {
+  const completed = tasks.filter((task) => task.done).length;
+  if (document.activeElement === clearCompletedBtn && completed === 0) {
+    input.focus();
+  }
+  clearCompletedBtn.disabled = completed === 0;
+  clearCompletedBtn.textContent =
+    completed > 0 ? `Clear completed (${completed})` : "Clear completed";
 }
 
 /* ---------- Export / import ---------- */
